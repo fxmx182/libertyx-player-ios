@@ -310,9 +310,18 @@ final class PlayerViewController: UIViewController {
             },
             centro.addObserver(forName: UIApplication.didBecomeActiveNotification,
                                object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.reaplicarBrilho() }
+                MainActor.assumeIsolated {
+                    self?.reaplicarBrilho()
+                    self?.reabrirSeFicouPendente()
+                }
             },
         ]
+    }
+
+    private func reabrirSeFicouPendente() {
+        guard reabrirAoVoltar else { return }
+        reabrirAoVoltar = false
+        loadAndPlay()
     }
 
     private func devolverBrilho() {
@@ -406,7 +415,12 @@ final class PlayerViewController: UIViewController {
             guard let self else { return }
             self.controls.apply(state: state)
             self.refreshNowPlaying()
-            if case .failed(let message) = state { self.presentError(message) }
+            // Pausado em outro app, o iOS derruba a conexão do vídeo (a ponte
+            // local, o SMB), e na volta o VLC dá erro de leitura. Era o "não
+            // conseguiu abrir" que só passava fechando e abrindo o app.
+            if case .failed(let message) = state, !self.reabrirSeALeituraCaiu() {
+                self.presentError(message)
+            }
 
             if state == .paused { self.aviso.andou(self.engine.currentTime, pausado: true) }
             if state == .playing { self.aviso.andou(self.engine.currentTime, pausado: false) }
@@ -704,13 +718,17 @@ final class PlayerViewController: UIViewController {
     /// A última duração conhecida. No VLC 4 o motor responde zero assim que
     /// para — justo quando é preciso saber se a parada foi longe do fim.
     private var ultimaDuracao: Double = 0
+    /// A leitura caiu com o app fora da tela: reabre quando ele voltar, e
+    /// não lá fora, onde o vídeo seguiria tocando só o som sem ninguém pedir.
+    private var reabrirAoVoltar = false
     /// Reaberturas por queda da leitura: no máximo duas seguidas por vídeo.
     private var reaberturas: (origem: MediaOrigin, quando: CFTimeInterval, vezes: Int)?
 
-    /// "Fim" longe do fim, num vídeo pela rede: foi a leitura que caiu (a
-    /// ponte derrubada pelo iOS, o servidor que fechou a conexão), e o VLC
-    /// chama isso de fim de arquivo. Tratar como fim marcava o episódio como
-    /// visto e pulava para o próximo; aqui ele reabre no mesmo ponto.
+    /// "Fim" longe do fim, ou erro depois de já ter tocado, num vídeo pela
+    /// rede: foi a leitura que caiu (a ponte derrubada pelo iOS, o servidor
+    /// que fechou a conexão). Tratar como fim marcava o episódio como visto e
+    /// pulava para o próximo, e o erro pedia para fechar o app; aqui ele
+    /// reabre no mesmo ponto.
     private func reabrirSeALeituraCaiu() -> Bool {
         switch item.origin {
         case .smb, .webdav, .midia, .remote: break
@@ -730,7 +748,11 @@ final class PlayerViewController: UIViewController {
         let chave = item.origin.resumeKey
         ResumeStore.shared.save(position: instante, duration: duracao, for: chave)
         EscolhaDeFaixas.shared.pedirInicio(.continuar, para: chave)
-        loadAndPlay()
+        if UIApplication.shared.applicationState == .active {
+            loadAndPlay()
+        } else {
+            reabrirAoVoltar = true
+        }
         return true
     }
 
@@ -766,6 +788,7 @@ final class PlayerViewController: UIViewController {
         item = playlist[index]
         ultimoTempo = 0
         ultimaDuracao = 0
+        reabrirAoVoltar = false
 
         // Estado do vídeo anterior não pode vazar para o novo: um erro
         // mostrado antes bloquearia o alerta do próximo, e as faixas listadas
@@ -846,7 +869,17 @@ final class PlayerViewController: UIViewController {
         let atual = item
         Task { @MainActor [weak self] in
             let servidor = ServidorDeMidia(conta: conta, token: ContasDeRede.shared.segredo(conta))
-            guard let seguinte = try? await servidor.episodioSeguinte(itemID) else { return }
+            let seguinte: ServidorDeMidia.Item?
+            do {
+                seguinte = try await servidor.episodioSeguinte(itemID)
+            } catch {
+                LabLog.problem("próximo do servidor: não deu para perguntar (\(error.localizedDescription))")
+                return
+            }
+            guard let seguinte else {
+                LabLog.passo("próximo do servidor: nenhum depois deste")
+                return
+            }
             let novo = servidor.paraTocar(seguinte)
             guard let self, self.item.origin == atual.origin, self.currentIndex == self.playlist.count - 1,
                   !self.playlist.contains(where: { $0.origin == novo.origin }) else { return }

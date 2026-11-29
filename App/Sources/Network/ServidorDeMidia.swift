@@ -30,6 +30,8 @@ struct ServidorDeMidia {
         let serie: String?
         let serieID: String?
         let temporadaID: String?
+        /// A pasta (ou temporada) onde o item está.
+        let paiID: String?
         /// Onde a pessoa parou, em qualquer aparelho, e se já viu até o fim.
         let usuario: DoUsuario?
 
@@ -55,6 +57,7 @@ struct ServidorDeMidia {
             case ano = "ProductionYear", numero = "IndexNumber"
             case temporada = "ParentIndexNumber", criado = "DateCreated"
             case serie = "SeriesName", serieID = "SeriesId", temporadaID = "SeasonId"
+            case paiID = "ParentId"
             case usuario = "UserData"
         }
 
@@ -73,6 +76,7 @@ struct ServidorDeMidia {
             serie = try? c.decode(String.self, forKey: .serie)
             serieID = try? c.decode(String.self, forKey: .serieID)
             temporadaID = try? c.decode(String.self, forKey: .temporadaID)
+            paiID = try? c.decode(String.self, forKey: .paiID)
             usuario = try? c.decode(DoUsuario.self, forKey: .usuario)
         }
 
@@ -231,7 +235,7 @@ struct ServidorDeMidia {
     /// `nil` para filme ou no último episódio.
     func episodioSeguinte(_ itemID: String) async throws -> Item? {
         let atual: Item = try await pedir("/Users/\(usuarioID)/Items/\(itemID)")
-        guard let serie = atual.serieID else { return nil }
+        guard let serie = atual.serieID else { return try await seguinteNaPasta(atual) }
         // A lista começa no próprio episódio: dois itens bastam.
         let lista: Lista = try await pedir("/Shows/\(serie)/Episodes", consulta: [
             URLQueryItem(name: "UserId", value: usuarioID),
@@ -243,6 +247,21 @@ struct ServidorDeMidia {
         let episodios = await lembrandoOndeParou(lista.Items.filter(\.ehVideo))
         guard let posicao = episodios.firstIndex(where: { $0.id == itemID }) else { return nil }
         return episodios.dropFirst(posicao + 1).first
+    }
+
+    /// Biblioteca de pastas ("Vídeos caseiros", "Mista"): o servidor não
+    /// monta série, e o vídeo vem como `Video`, sem `SeriesId`. O seguinte é
+    /// o vizinho na mesma pasta, na ordem em que as pastas do app mostram.
+    private func seguinteNaPasta(_ atual: Item) async throws -> Item? {
+        guard atual.ehVideo, let pai = atual.paiID else { return nil }
+        let lista: Lista = try await pedir("/Users/\(usuarioID)/Items", consulta: [
+            URLQueryItem(name: "ParentId", value: pai),
+            URLQueryItem(name: "Fields", value: "DateCreated"),
+            URLQueryItem(name: "SortBy", value: "ParentIndexNumber,IndexNumber,SortName"),
+        ])
+        let videos = await lembrandoOndeParou(lista.Items.filter(\.ehVideo))
+        guard let posicao = videos.firstIndex(where: { $0.id == atual.id }) else { return nil }
+        return videos.dropFirst(posicao + 1).first
     }
 
     /// O episódio que vem depois deste, pelo "A seguir" do servidor — que
