@@ -103,6 +103,14 @@ final class VLCEngine: NSObject, PlaybackEngine {
     /// partia do lugar errado. Até o VLC chegar, quem responde é o destino.
     private var alvoPendente: (tempo: Double, desde: CFTimeInterval, tentativas: Int)?
 
+    /// Onde a última busca feita com o vídeo pausado mandou ir.
+    ///
+    /// Pausado, o VLC 4 chega ao ponto e mostra o quadro — a busca conta como
+    /// feita —, mas segue lendo o arquivo ("reading while paused"), e no play
+    /// às vezes retoma bem adiante: puxado até 0:00, voltou a tocar em 0:16.
+    /// O primeiro tempo depois do play é conferido contra este destino.
+    private var destinoNaPausa: Double?
+
     /// Permissão de leitura do arquivo, mantida enquanto a reprodução durar.
     ///
     /// No iOS quem autoriza é a pasta escolhida no seletor, e o acesso só vale
@@ -165,6 +173,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
         // O destino antes de mandar: mudar o tempo dispara o aviso de tempo
         // na hora (ver `mediaPlayerTimeChanged`).
         alvoPendente = (alvo, CACurrentMediaTime(), 0)
+        destinoNaPausa = player.isPlaying ? nil : alvo
         player.time = VLCTime(int: Int32(alvo * 1000))
     }
 
@@ -309,6 +318,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
 
         // Trocar de mídia para a anterior, e esse "parou" não é o fim do vídeo.
         tocou = false
+        destinoNaPausa = nil
         LabLog.passo("carregar: \(Self.tipo(item.origin)) · \(item.title)")
         player.media = media
         state = .ready
@@ -825,6 +835,17 @@ extension VLCEngine: VLCMediaPlayerDelegate {
         if !tocou, player.isPlaying, tempoDoVLC > 0 {
             LabLog.passo("VLC tocando o novo vídeo sem avisar o estado")
             comecouATocar()
+        }
+
+        if let destino = destinoNaPausa, player.isPlaying {
+            // Limpo antes de ir: mudar o tempo dispara este aviso na hora.
+            destinoNaPausa = nil
+            if abs(tempoDoVLC - destino) >= 3 {
+                LabLog.problem("buscar: pausado foi a \(String(format: "%.1f", destino)) s, mas voltou a tocar em \(String(format: "%.1f", tempoDoVLC)) s; voltando ao ponto")
+                irPara(destino)
+                onTimeUpdate?(destino)
+                return
+            }
         }
 
         if let pendente = alvoPendente {
