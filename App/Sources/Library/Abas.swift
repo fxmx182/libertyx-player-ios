@@ -438,7 +438,7 @@ struct AjustesView: View {
                                             titulo: conta.nome, sub: conta.tipo.nome, item: .conta(conta.id))
                             }
                         }
-                        Text("Cabem 5 ícones: Início, Ajustes e mais 3 à sua escolha. Um servidor na dock abre direto nele.")
+                        Text("Cabem 6 ícones: Início, Ajustes e mais 4 à sua escolha. Um servidor na dock abre direto nele.")
                             .font(LabFont.swiftUI(11.5, .medium))
                             .foregroundStyle(LabTheme.faint)
                             .padding(.top, -6)

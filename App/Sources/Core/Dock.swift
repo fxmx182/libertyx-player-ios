@@ -21,9 +21,12 @@ final class Dock: ObservableObject {
 
     @Published private(set) var itens: [Item] = []
 
-    /// A dock do iPhone mostra cinco ícones; do sexto em diante o iOS
-    /// esconde tudo num "Mais". Início e Ajustes são dois — sobram três.
-    static let maximoDeEscolhidos = 3
+    /// Início e Ajustes são dois; com quatro escolhidos, a dock tem seis.
+    ///
+    /// Teste pedido pelo usuário em 01/12/2026 (antes eram três, cinco no
+    /// total): o iPhone mostra cinco ícones na barra de abas, e do sexto em
+    /// diante o iOS pode juntar os últimos num "Mais".
+    static let maximoDeEscolhidos = 4
 
     private let chave = "libertyx.dock.v1"
 
