@@ -1,0 +1,110 @@
+From ac7e3410ccd88cd0445b535b825df421fcdeb446 Mon Sep 17 00:00:00 2001
+From: Alexandre Janniaux <ajanni@videolabs.io>
+Date: Tue, 6 Oct 2026 16:22:05 +0200
+Subject: [PATCH] es_out: use the pause date for PCR received while paused
+
+Regression from commit ec61ad747487a721d220aabf9723a05971e3c40d
+
+Triggered because of the commits:
+ - ec61ad747487a721d220aabf9723a05971e3c40d
+ - b529d4e20e10027d0a5c42945335819e34343f64
+ - 9dd9d811bf4a43f249ba8e20ebd0d0401a0ce4ee (makes it very visible)
+
+The first one shows the pause state was not handled everywhere and
+is really linked to the current issue. The second one is the trigger
+condition that was added back then to let the SPU decode on startup
+instead of waiting, but was broken by the third one. The two last ones
+are mainly the trigger that allows the problem to be visible but are
+fixed in a follow-up commit.
+
+The PCR system date was only set to the pause date while rebuffering
+after ec61ad747487a721d220aabf9723a05971e3c40d. A PCR received while the
+user paused the playback was set at vlc_tick_now(), although the input
+clock is paused too and will shift its point by the pause duration when
+the playback resumes.
+
+
+         <-------- PCR late value --------->
+      pause date   buffering end    PCR received   resume time
+    -----|----------|----------------------|-------|-----> system time
+         <----------------------------------------->
+          additional offset added by resume,
+          leading to the PCR being late
+
+This happens after a seek while paused, since the input keeps demuxing
+while paused when a decoder requests more data for the next frame. In
+particular, since b529d4e20e10027d0a5c42945335819e34343f64, SPU_ES
+continue decoding even after the wait, which is necessary to display
+early, but since 9dd9d811bf4a43f249ba8e20ebd0d0401a0ce4ee, it _also_
+asks for more data indefinitely since this commit was written for the
+video output that would consume the frames countdown.
+
+With an SPU track then, PCR were always received and shifted
+incorrectly.
+
+    ./bin/vlc-static vv \
+        --sub-track=0 \
+        --clock-master=input \
+        "mock://video_track_count=1;audio_track_count=1;sub_track_count=1;length=300000000;video_colorbar=true"
+
+With clock-master=input, the input clock origin is set on the pause date
+at the end of the buffering, so every PCR post-buffering during pause
+are considered late by the time spent in pause, which forces a new
+buffering through ES_OUT_RESET_PCR and increased the pts-delay, in a
+loop that lasts until the playback resumed.
+
+With the command above, pause and seek right, and it keeps doing:
+
+    [00007dfff4bf4080] main input debug: Buffering 97%
+    [00007dfff4bf4080] main input debug: Buffering 98%
+    [00007dfff4bf4080] main input debug: Buffering 99%
+    [00007dfff4bf4080] main input debug: Stream buffering done (5120 ms in 86 ms)
+    [00007dfff4bf4080] main input debug: Decoder wait done in 0 ms
+    [00007dfff4bf4080] main input debug: control type=35
+    [00007dfff4bf4080] main input error: ES_OUT_SET_(GROUP_)PCR  is called 4682 ms late (jitter of 9160 ms ignored)
+    [00007dfff4bf4080] main input debug: ES_OUT_RESET_PCR called
+    [00007dfff4bf4080] main input debug: control type=35
+    [00007dfff4bf4080] main input debug: control type=35
+    [00007dfff4bf4080] main input debug: control type=35
+    [00007dfff4bf4080] main input debug: control type=35
+    [00007d0ff4c20c80] [clock] main generic warning: resetting master clock: coefficient too unstable: 251.451650
+    [00007dfff4bf4080] main input debug: Buffering 0%
+    [00007daff4bf0380] main decoder debug: Received first picture
+    [00007dfff4bf4080] main input debug: control type=35
+    [00007dfff4bf4080] main input debug: Buffering 1%
+
+Note that the problem would not have been visible if the PCR was not
+received in the first place, real issue fixed here is forgetting the
+case from commit ec61ad747487a721d220aabf9723a05971e3c40d.
+
+Also independently found by Pierre Bogdanovscky.
+
+Refs #30233
+
+Backported by LibertyX from upstream commit ac7e3410ccd8 (VLC master,
+29 Nov 2026) onto the libVLC hash pinned by VLCKit 4.0.0-a26. On the
+iPhone, dragging the seek bar while paused made every seek "late" and
+raised pts_delay up to 2 s, so playback stayed frozen after resuming.
+
+---
+ src/input/es_out.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/src/input/es_out.c b/src/input/es_out.c
+index b2fcf30bb124..0e3ca0d0d6e8 100644
+--- a/src/input/es_out.c
++++ b/src/input/es_out.c
+@@ -3748,9 +3748,10 @@ static int EsOutVaControlLocked(es_out_sys_t *p_sys, input_source_t *source,
+         const bool b_low_delay = priv->b_low_delay;
+         bool b_extra_buffering_allowed = !b_low_delay && EsOutIsExtraBufferingAllowed(p_sys);
+         bool buffering = EsOutIsBuffering(p_sys) || p_sys->p_next_frame_es != NULL;
+-        /* Do not account the download stall as clock lateness. The input
+-         * clock will shift this frozen system date when rebuffering ends. */
+-        const vlc_tick_t system_now = p_sys->b_rebuffering
++        /* Do not account the download stall and user pause as clock lateness.
++         * The input clock will shift this frozen system date when rebuffering
++         * ends. */
++        const vlc_tick_t system_now = EsOutIsPaused(p_sys)
+                                     ? p_sys->i_pause_date : vlc_tick_now();
+         vlc_tick_t i_late = input_clock_Update(
+                             p_pgrm->p_input_clock,
