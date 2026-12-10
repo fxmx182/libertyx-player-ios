@@ -239,9 +239,23 @@ final class PlayerViewController: UIViewController {
         controls.onShowSpeed = { [weak self] in self?.showSpeedSheet() }
         controls.onCycleAspect = { [weak self] in self?.cycleAspect() }
         if let janela = engine as? ComJanelaFlutuante {
-            controls.onPiP = { janela.alternarJanela() }
+            controls.onPiP = { [weak self] in
+                guard let self, janela.janelaAberta || Pro.shared.exigir(.janela, de: self) else { return }
+                janela.alternarJanela()
+            }
             janela.onJanelaPronta = { [weak self] pronta in self?.controls.setPiPDisponivel(pronta) }
-            janela.onJanela = { [weak self] aberta in self?.controls.setPiPAberto(aberta) }
+            janela.onJanela = { [weak self] aberta in
+                guard let self else { return }
+                // Sair do app com o filme tocando abre a janela sozinho (é o iOS); sem o Pro ela
+                // fecha e o filme pausa, como faria sem janela nenhuma.
+                Pro.shared.recalcular()
+                if aberta && !Pro.shared.ativo {
+                    (self.engine as? ComJanelaFlutuante)?.alternarJanela()
+                    self.engine.pause()
+                    return
+                }
+                self.controls.setPiPAberto(aberta)
+            }
         }
         controls.onUnmute = { [weak self] in self?.alternarMudo(false) }
         controls.onShowTools = { [weak self] in self?.showToolsPanel() }
@@ -254,12 +268,38 @@ final class PlayerViewController: UIViewController {
         ThumbnailStore.isSuspended = true
 
         observarBrilho()
+        NotificationCenter.default.addObserver(self, selector: #selector(foiParaSegundoPlano),
+                                               name: UIApplication.didEnterBackgroundNotification, object: nil)
         installGestures()
         bindEngine()
         bindNowPlaying()
         loadNowPlayingArtwork()
         updateNavigation()
         loadAndPlay()
+    }
+
+    /// Vídeo da rede aberto sem o Pro (pela fila, pelo Continuar): a tela do Pro aparece assim
+    /// que o player estiver na tela.
+    private var esperandoPro = false
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if esperandoPro { mostrarProDaRede() }
+    }
+
+    private func mostrarProDaRede() {
+        esperandoPro = false
+        Pro.shared.exigir(.rede, de: self) { [weak self] in
+            guard let self else { return }
+            if Pro.shared.ativo { self.loadAndPlay() } else { self.close() }
+        }
+    }
+
+    /// Áudio em segundo plano é Pro: sem ele, sair do app (ou apagar a tela) pausa o filme.
+    @objc private func foiParaSegundoPlano() {
+        Pro.shared.recalcular()
+        guard !Pro.shared.ativo, engine.state == .playing else { return }
+        engine.pause()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -429,6 +469,14 @@ final class PlayerViewController: UIViewController {
     }
 
     private func loadAndPlay() {
+        Pro.shared.recalcular()
+        if item.origin.ehDaRede && !Pro.shared.ativo {
+            // Nada tocou: fechar daqui não pode gravar posição nem marcar como visto.
+            encerrado = true
+            esperandoPro = true
+            if viewIfLoaded?.window != nil { mostrarProDaRede() }
+            return
+        }
         encerrado = false
         Historico.shared.registrar(item)
         Task { @MainActor in
@@ -1422,7 +1470,10 @@ final class PlayerViewController: UIViewController {
             .init(rotulo: String(localized: "Modo noturno"), simbolo: "moon.stars", aceso: dimView.alpha > 0.01) { [weak self] in
                 self?.cycleNightMode()
             },
-            .init(rotulo: String(localized: "Captura de tela"), simbolo: "camera") { [weak self] in self?.takeSnapshot() },
+            .init(rotulo: String(localized: "Captura de tela"), simbolo: "camera") { [weak self] in
+                guard let self, Pro.shared.exigir(.captura, de: self) else { return }
+                self.takeSnapshot()
+            },
         ]
         // Girar só onde o sistema obedece: na tela de dentro do iPhone Duo e
         // no iPad ele ignora o pedido, e o botão não faria nada.
@@ -1437,7 +1488,8 @@ final class PlayerViewController: UIViewController {
                 self?.resetZoom()
             },
             .init(rotulo: String(localized: "Tempo para dormir"), simbolo: "timer", aceso: sleepTimer != nil) { [weak self] in
-                self?.showSleepSheet()
+                guard let self, Pro.shared.exigir(.dormir, de: self) else { return }
+                self.showSleepSheet()
             },
             .init(rotulo: String(localized: "Ocultar barra"), simbolo: "clock.arrow.circlepath",
                   valor: PlayerPreferences.autoHide.title) { [weak self] in self?.showAutoHideSheet() },

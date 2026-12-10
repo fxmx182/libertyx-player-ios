@@ -70,13 +70,13 @@ struct Abas: View {
         case .conta(let id):
             if let conta = contas.conta(id) {
                 NavigationStack {
-                    PastaRemotaView(titulo: conta.nome, destino: .inicio(conta))
+                    ProPortao(recurso: .rede) { PastaRemotaView(titulo: conta.nome, destino: .inicio(conta)) }
                 }
             }
         case .smb(let id):
             if let servidor = servidoresSMB.servers.first(where: { $0.id == id }) {
                 NavigationStack {
-                    SMBShareListView(server: servidor)
+                    ProPortao(recurso: .rede) { SMBShareListView(server: servidor) }
                 }
             }
         }
@@ -153,13 +153,13 @@ struct ArquivosView: View {
                               extra: totalDeServidores == 0 ? nil : "\(totalDeServidores)")
                             .padding(.top, 14)
                         ForEach(servidoresSMB.servers) { servidor in
-                            NavigationLink { SMBShareListView(server: servidor) } label: {
+                            NavigationLink { ProPortao(recurso: .rede) { SMBShareListView(server: servidor) } } label: {
                                 LinhaDeLugar(simbolo: "server.rack", imagem: "LogoSMB", titulo: servidor.name, subtitulo: "SMB")
                             }
                             .buttonStyle(.plain)
                         }
                         ForEach(contas.contas) { conta in
-                            NavigationLink { PastaRemotaView(titulo: conta.nome, destino: .inicio(conta)) } label: {
+                            NavigationLink { ProPortao(recurso: .rede) { PastaRemotaView(titulo: conta.nome, destino: .inicio(conta)) } } label: {
                                 LinhaDeLugar(simbolo: conta.tipo.simbolo, imagem: conta.tipo.imagem,
                                              titulo: conta.nome, subtitulo: conta.tipo.nome)
                             }
@@ -329,7 +329,7 @@ struct ProcurarView: View {
     private func listaDoServidor(_ grupo: Achados) -> some View {
         LazyVStack(spacing: 4) {
             ForEach(grupo.itens) { item in
-                NavigationLink { paginaDoServidor(grupo.servidor, item) } label: {
+                NavigationLink { ProPortao(recurso: .rede) { paginaDoServidor(grupo.servidor, item) } } label: {
                     if item.ehVideo {
                         // Episódio solto não diz nada sem a série na frente.
                         VideoRow(item: MediaItem(title: item.serie.map { "\($0) · \(item.titulo)" } ?? item.titulo,
@@ -380,6 +380,17 @@ struct AjustesView: View {
     @State private var reproducao = false
     @State private var xEmBreve = false
 
+    @ObservedObject private var pro = Pro.shared
+
+    private var situacaoDoPro: String {
+        switch pro.estado {
+        case .comprado: return String(localized: "Ativo — obrigado!")
+        case .teste(let dias): return String(localized: "Teste grátis: \(dias) dias restantes")
+        case .expirado: return String(localized: "Teste terminado")
+        case .novo: return String(localized: "7 dias grátis para experimentar")
+        }
+    }
+
     private static let site = URL(string: "https://fxmx182.github.io")!
     private static let email = "libertyx.suporte@gmail.com"
     /// Página de nota na App Store (o id do app no App Store Connect).
@@ -399,6 +410,12 @@ struct AjustesView: View {
                         TituloDeTela(titulo: String(localized: "Ajustes"),
                                      subtitulo: "LibertyX Player \(AppBuild.version)")
                             .padding(.bottom, 8)
+
+                        grupo("LibertyX Pro") {
+                            NavigationLink { ProView() } label: {
+                                LinhaDeAjuste(simbolo: "star.circle", titulo: "LibertyX Pro", sub: situacaoDoPro)
+                            }
+                        }
 
                         grupo(String(localized: "Biblioteca")) {
                             NavigationLink { SMBServersView(grupo: .servidores) } label: {

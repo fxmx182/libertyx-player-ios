@@ -421,3 +421,32 @@
 "Lenta demais para medir: menos de 4 Mb/s, pouco para vídeo." = "Demasiado lenta para medir: menos de 4 Mb/s, poco para video.";
 "O teste de velocidade não consegue entrar como convidado neste servidor. Cadastre-o com usuário e senha para medir." = "La prueba de velocidad no puede entrar como invitado en este servidor. Agrégalo con usuario y contraseña para medir.";
 "Este usuário não tem permissão para ler os arquivos grandes deste servidor." = "Este usuario no tiene permiso para leer los archivos grandes de este servidor.";
+
+/* LibertyX Pro (compra na App Store) */
+"Todo o resto é grátis para sempre: os vídeos do aparelho, o player, os gestos, as legendas e as faixas de áudio." = "Todo lo demás es gratis para siempre: los videos del dispositivo, el reproductor, los gestos, los subtítulos y las pistas de audio.";
+"Experimentar 7 dias grátis" = "Prueba 7 días gratis";
+"Depois, %@ uma vez só" = "Después, %@ una sola vez";
+"Comprar agora por %@" = "Comprar ahora por %@";
+"Comprar por %@" = "Comprar por %@";
+"Pagamento único, sem assinatura" = "Pago único, sin suscripción";
+"Compra única pela App Store, sem assinatura. O teste não cobra nada e não vira cobrança: depois de 7 dias, os recursos acima ficam travados até a compra." = "Compra única en la App Store, sin suscripción. La prueba no cobra nada y no se convierte en un cargo: después de 7 días, las funciones de arriba quedan bloqueadas hasta la compra.";
+"Restaurar compras" = "Restaurar compras";
+"Pro ativo — obrigado!" = "Pro activo — ¡gracias!";
+"Teste grátis: %lld dias restantes" = "Prueba gratis: quedan %lld días";
+"Seu teste grátis terminou" = "Tu prueba gratis terminó";
+"7 dias grátis para experimentar" = "7 días gratis para probar";
+"Servidores da rede" = "Servidores de red";
+"SMB, WebDAV, Jellyfin e Emby — assista direto do PC ou do NAS." = "SMB, WebDAV, Jellyfin y Emby — mira directo desde tu PC o NAS.";
+"Áudio em segundo plano" = "Audio en segundo plano";
+"Continue ouvindo com a tela apagada ou em outro app." = "Sigue escuchando con la pantalla apagada o en otra app.";
+"Janela flutuante" = "Ventana flotante";
+"O vídeo num cantinho enquanto você usa outros apps." = "El video en una esquina mientras usas otras apps.";
+"Pausa sozinho na hora que você escolher." = "Se pausa solo a la hora que elijas.";
+"Captura de quadro" = "Captura de fotograma";
+"Salva a cena na galeria, na resolução do vídeo." = "Guarda la escena en tus fotos, en la resolución del video.";
+"Nenhuma compra do LibertyX Pro nesta conta Apple." = "No hay compra de LibertyX Pro en esta cuenta de Apple.";
+"A App Store não respondeu. Confira a internet e tente de novo." = "La App Store no respondió. Revisa internet e inténtalo de nuevo.";
+"A App Store não confirmou a compra. Tente de novo." = "La App Store no confirmó la compra. Inténtalo de nuevo.";
+"A compra está esperando aprovação. O Pro libera sozinho quando ela chegar." = "La compra está esperando aprobación. Pro se desbloquea solo cuando llegue.";
+"Ativo — obrigado!" = "Activo — ¡gracias!";
+"Teste terminado" = "Prueba terminada";
