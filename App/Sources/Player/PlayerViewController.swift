@@ -281,6 +281,8 @@ final class PlayerViewController: UIViewController {
     /// Vídeo da rede aberto sem o Pro (pela fila, pelo Continuar): a tela do Pro aparece assim
     /// que o player estiver na tela.
     private var esperandoPro = false
+    /// Quando o vídeo atual começou a tocar: o tempo no player conta para o pedido de nota.
+    private var inicioDaSessao: Date?
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -478,6 +480,7 @@ final class PlayerViewController: UIViewController {
             return
         }
         encerrado = false
+        inicioDaSessao = Date()
         Historico.shared.registrar(item)
         Task { @MainActor in
             do {
@@ -731,7 +734,7 @@ final class PlayerViewController: UIViewController {
         encerrar(em: engine.currentTime)
         nowPlaying.deactivate()
         engine.teardown()
-        dismiss(animated: true)
+        dismiss(animated: true) { Avaliacao.talvezPedir() }
     }
 
     // MARK: - Anterior / próxima
@@ -890,6 +893,9 @@ final class PlayerViewController: UIViewController {
             ResumeStore.shared.save(position: posicao, duration: engine.duration, for: chave)
         }
         aviso.parou(em: posicao, visto: visto)
+        if let inicio = inicioDaSessao {
+            Avaliacao.registrar(segundos: Date().timeIntervalSince(inicio), acabou: visto)
+        }
     }
 
     /// O vídeo seguinte da fila, quando os dois têm nome de episódio (S01E02,
