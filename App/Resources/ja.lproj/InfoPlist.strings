@@ -1,0 +1,2 @@
+"NSPhotoLibraryAddUsageDescription" = "動画のスクリーンショットをアルバムに保存するために使います。";
+"NSLocalNetworkUsageDescription" = "LibertyX Player はサーバーを見つけて SMB 共有の動画を再生するために、ローカルネットワークを使います。";
