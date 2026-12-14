@@ -219,6 +219,12 @@ struct Xtream {
         if let estado = J.texto(usuario["status"]), estado.lowercased() != "active" {
             throw ErroIPTV.assinatura(estado)
         }
+        // Quantas telas a conta permite e quantas o provedor vê abertas: é o
+        // que explica canal que só abre na segunda tentativa (a conexão do
+        // canal anterior ainda conta lá por alguns segundos).
+        if let maximo = J.inteiro(usuario["max_connections"]) {
+            LabLog.passo("iptv: o provedor vê \(J.inteiro(usuario["active_cons"]) ?? 0) de \(maximo) conexões em uso")
+        }
         return J.numero(usuario["exp_date"]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
     }
 
@@ -650,8 +656,9 @@ final class IPTV: ObservableObject {
 
     /// Antes de abrir um canal: confere que o endereço ativo responde e, se
     /// não, acha outro da conta. Rápido quando ele está bem.
+    /// Também registra quantas conexões o provedor vê abertas (ver `entrar`).
     func garantirServidor(_ conta: ContaDeRede) async {
-        guard conta.tipo == .iptv, !conta.usuario.isEmpty, (conta.reservas ?? []).count > 0 else { return }
+        guard conta.tipo == .iptv, !conta.usuario.isEmpty else { return }
         _ = try? await comServidor(conta) { try await $0.entrar() }
     }
 

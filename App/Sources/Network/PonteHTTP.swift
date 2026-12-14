@@ -42,6 +42,11 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
     /// Um token por endereço: tocar o mesmo vídeo de novo reaproveita o mesmo.
     private var destinos: [String: Destino] = [:]
     private var tokens: [String: String] = [:]
+    /// O canal ao vivo sendo repassado. Só um por vez: abrir outro encerra o
+    /// pedido do anterior ao servidor na hora — provedor de IPTV costuma
+    /// permitir uma tela só, e o pedido pendurado do canal anterior travava o
+    /// seguinte (registro de 14/12/2026).
+    private var fluxoAtual: Task<Void, Never>?
 
     private let sessao: URLSession = {
         let config = URLSessionConfiguration.default
@@ -97,6 +102,8 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
         let token = UUID().uuidString
         trava.lock()
         destinos[token] = Destino(url: url, cabecalhos: cabecalhos, fluxo: true)
+        fluxoAtual?.cancel()
+        fluxoAtual = nil
         trava.unlock()
         let nome = url.lastPathComponent.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-._~"))) ?? "canal.ts"
         guard let local = URL(string: "http://127.0.0.1:\(porta)/\(token)/\(nome.isEmpty ? "canal.ts" : nome)") else {
@@ -302,7 +309,12 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
             return
         }
         if destino.fluxo {
-            await transmitir(conexao, destino, pedido)
+            let tarefa = Task { await self.transmitir(conexao, destino, pedido) }
+            trava.lock()
+            fluxoAtual?.cancel()
+            fluxoAtual = tarefa
+            trava.unlock()
+            await tarefa.value
             return
         }
 
@@ -389,7 +401,7 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
         var requisicao = URLRequest(url: destino.url)
         destino.cabecalhos.forEach { requisicao.setValue($1, forHTTPHeaderField: $0) }
         requisicao.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        requisicao.timeoutInterval = 30
+        requisicao.timeoutInterval = 15
         do {
             let (bytes, resposta) = try await sessao.bytes(for: requisicao)
             defer { bytes.task.cancel() }
