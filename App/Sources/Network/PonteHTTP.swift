@@ -29,6 +29,9 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
         /// Lista HLS (a conversão do Jellyfin): cada pedido é um arquivo
         /// diferente ao lado da lista, e não um pedaço do mesmo arquivo.
         var lista = false
+        /// Canal ao vivo: um fluxo sem fim, repassado enquanto chega (ver
+        /// `transmitir`). Pedir por faixas não serve: não há fim nem tamanho.
+        var fluxo = false
     }
 
     private let fila = DispatchQueue(label: "libertyx.ponte")
@@ -83,6 +86,23 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
         if let consulta = url.query { local += "?" + consulta }
         guard let endereco = URL(string: local) else { throw URLError(.badURL) }
         return endereco
+    }
+
+    /// O endereço local de um canal ao vivo por HTTPS (o `.ts` sem fim do
+    /// IPTV). O VLC do iPhone não conecta em HTTPS sozinho — no IPTV de
+    /// demonstração os filmes tocavam pela ponte e os canais nem chegavam ao
+    /// servidor (14/12/2026).
+    func endereco(paraFluxo url: URL, cabecalhos: [String: String] = [:]) async throws -> URL {
+        let porta = try await portaPronta()
+        let token = UUID().uuidString
+        trava.lock()
+        destinos[token] = Destino(url: url, cabecalhos: cabecalhos, fluxo: true)
+        trava.unlock()
+        let nome = url.lastPathComponent.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-._~"))) ?? "canal.ts"
+        guard let local = URL(string: "http://127.0.0.1:\(porta)/\(token)/\(nome.isEmpty ? "canal.ts" : nome)") else {
+            throw URLError(.badURL)
+        }
+        return local
     }
 
     // MARK: - Servidor local
@@ -281,6 +301,10 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
             await repassar(conexao, destino, pedido)
             return
         }
+        if destino.fluxo {
+            await transmitir(conexao, destino, pedido)
+            return
+        }
 
         do {
             let inicio = pedido.inicio ?? 0
@@ -354,6 +378,40 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
             if pedido.metodo == "GET" { try await enviar(conexao, dados) }
         } catch {
             LabLog.problem("ponte (lista): \(error.localizedDescription)")
+        }
+    }
+
+    /// Canal ao vivo: abre o fluxo no servidor e repassa os bytes ao VLC à
+    /// medida que chegam, sem tamanho (a resposta termina quando a conexão
+    /// fecha). O VLC fechar — troca de canal, fim do player — encerra o
+    /// pedido ao servidor também, o que importa em conta de uma tela só.
+    private func transmitir(_ conexao: NWConnection, _ destino: Destino, _ pedido: Pedido) async {
+        var requisicao = URLRequest(url: destino.url)
+        destino.cabecalhos.forEach { requisicao.setValue($1, forHTTPHeaderField: $0) }
+        requisicao.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        requisicao.timeoutInterval = 30
+        do {
+            let (bytes, resposta) = try await sessao.bytes(for: requisicao)
+            defer { bytes.task.cancel() }
+            let http = resposta as? HTTPURLResponse
+            var campos: [String: String] = [:]
+            if let tipo = http?.value(forHTTPHeaderField: "Content-Type") { campos["Content-Type"] = tipo }
+            try await enviarCabecalho(conexao, status: http?.statusCode ?? 502, campos: campos)
+            guard pedido.metodo == "GET" else { return }
+            // Em pedaços de 32 KB: pouco o bastante para a imagem não esperar,
+            // e o VLC dita o ritmo (enviar só volta quando ele aceitou).
+            var pedaco = Data()
+            pedaco.reserveCapacity(32 * 1024)
+            for try await byte in bytes {
+                pedaco.append(byte)
+                if pedaco.count >= 32 * 1024 {
+                    try await enviar(conexao, pedaco)
+                    pedaco.removeAll(keepingCapacity: true)
+                }
+            }
+            if !pedaco.isEmpty { try await enviar(conexao, pedaco) }
+        } catch {
+            if !(error is CancellationError) { LabLog.problem("ponte (ao vivo): \(error.localizedDescription)") }
         }
     }
 
