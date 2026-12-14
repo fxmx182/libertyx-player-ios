@@ -510,3 +510,8 @@
 "Enviar" = "Enviar";
 "Enviado" = "Enviado";
 "Versão de teste: toque em Enviar e este registro vai direto para o desenvolvedor, sem senhas." = "Versión de prueba: toca Enviar y este registro va directo al desarrollador, sin contraseñas.";
+"Formato dos canais" = "Formato de los canales";
+"TS (padrão)" = "TS (predeterminado)";
+"User-Agent (opcional)" = "User-Agent (opcional)";
+"Avançado" = "Avanzado";
+"Se os canais demoram a abrir ou travam ao trocar, experimente o formato HLS. O User-Agent é como o app se apresenta ao provedor: use só se o provedor pedir um. Em branco, o padrão." = "Si los canales tardan en abrir o se traban al cambiar, prueba el formato HLS. El User-Agent es cómo la app se identifica ante el proveedor: úsalo solo si el proveedor lo pide. En blanco, el predeterminado.";

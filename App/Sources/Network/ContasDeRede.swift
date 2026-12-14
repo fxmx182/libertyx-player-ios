@@ -63,6 +63,19 @@ struct ContaDeRede: Codable, Identifiable, Hashable {
     /// IPTV: o endereço do guia de programação (XMLTV), quando não é o que a
     /// própria lista indica.
     var guiaDeProgramacao: String?
+    /// IPTV no Xtream: formato dos canais ao vivo, "ts" (padrão, um fluxo
+    /// contínuo) ou "m3u8" (HLS, pedaços curtos). Como no IPTV Smarters e no
+    /// TiviMate: com provedor que segura a conexão, um dos dois costuma ir
+    /// melhor.
+    var formatoIPTV: String?
+    /// IPTV: o User-Agent que o app apresenta ao provedor. Em branco, o padrão.
+    var userAgentIPTV: String?
+
+    /// O User-Agent escolhido, se há um.
+    var agenteIPTV: String? {
+        let t = userAgentIPTV?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return t.isEmpty ? nil : t
+    }
 
     var url: URL? { URL(string: endereco) }
 

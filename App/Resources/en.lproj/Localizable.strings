@@ -510,3 +510,8 @@
 "Enviar" = "Send";
 "Enviado" = "Sent";
 "Versão de teste: toque em Enviar e este registro vai direto para o desenvolvedor, sem senhas." = "Test version: tap Send and this log goes straight to the developer, without passwords.";
+"Formato dos canais" = "Channel format";
+"TS (padrão)" = "TS (default)";
+"User-Agent (opcional)" = "User-Agent (optional)";
+"Avançado" = "Advanced";
+"Se os canais demoram a abrir ou travam ao trocar, experimente o formato HLS. O User-Agent é como o app se apresenta ao provedor: use só se o provedor pedir um. Em branco, o padrão." = "If channels take long to open or freeze when switching, try the HLS format. The User-Agent is how the app identifies itself to the provider: only set it if your provider asks for one. Leave blank for the default.";

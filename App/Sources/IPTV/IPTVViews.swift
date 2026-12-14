@@ -47,6 +47,8 @@ struct ContaIPTVEditView: View {
     /// Editando uma conta que já é de arquivo: o nome dele.
     @State private var arquivoGuardado: String?
     @State private var escolhendoArquivo = false
+    @State private var formato = "ts"
+    @State private var agente = ""
 
     private var valido: Bool {
         switch modo {
@@ -138,6 +140,22 @@ struct ContaIPTVEditView: View {
                     Text("Em branco, o app usa o guia indicado pelo provedor.")
                 }
 
+                Section {
+                    if modo == .xtream {
+                        Picker("Formato dos canais", selection: $formato) {
+                            Text("TS (padrão)").tag("ts")
+                            Text(verbatim: "HLS (m3u8)").tag("m3u8")
+                        }
+                    }
+                    TextField("User-Agent (opcional)", text: $agente)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Avançado")
+                } footer: {
+                    Text("Se os canais demoram a abrir ou travam ao trocar, experimente o formato HLS. O User-Agent é como o app se apresenta ao provedor: use só se o provedor pedir um. Em branco, o padrão.")
+                }
+
                 if let falha {
                     Section {
                         Label(falha, systemImage: "exclamationmark.triangle.fill")
@@ -196,6 +214,8 @@ struct ContaIPTVEditView: View {
         guard let conta else { return }
         nome = conta.nome
         guia = conta.guiaDeProgramacao ?? ""
+        formato = conta.formatoIPTV ?? "ts"
+        agente = conta.userAgentIPTV ?? ""
         if conta.usuario.isEmpty {
             modo = .m3u
             let segredo = contas.segredo(conta) ?? ""
@@ -257,6 +277,9 @@ struct ContaIPTVEditView: View {
         }
         let guiaLimpo = guia.trimmingCharacters(in: .whitespacesAndNewlines)
         nova.guiaDeProgramacao = guiaLimpo.isEmpty ? nil : guiaLimpo
+        nova.formatoIPTV = formato == "ts" ? nil : formato
+        let agenteLimpo = agente.trimmingCharacters(in: .whitespacesAndNewlines)
+        nova.userAgentIPTV = agenteLimpo.isEmpty ? nil : agenteLimpo
         nova.nome = nome.trimmingCharacters(in: .whitespaces).isEmpty ? nova.enderecoCurto : nome
 
         do {

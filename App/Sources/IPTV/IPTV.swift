@@ -131,6 +131,10 @@ struct Xtream {
     let base: String
     let usuario: String
     let senha: String
+    /// Formato dos canais ao vivo: "ts" ou "m3u8" (ver ContaDeRede.formatoIPTV).
+    var formato = "ts"
+    /// User-Agent da conta (ver ContaDeRede.userAgentIPTV).
+    var agente: String?
 
     /// `exemplo.com:80/` → `http://exemplo.com:80`. Aceita também o endereço
     /// colado inteiro, com `player_api.php` ou `get.php`.
@@ -186,7 +190,7 @@ struct Xtream {
     func url(_ item: String) -> URL? {
         let u = caminho(usuario), s = caminho(senha)
         if item.hasPrefix("live:") {
-            return URL(string: "\(base)/live/\(u)/\(s)/\(item.dropFirst(5)).ts")
+            return URL(string: "\(base)/live/\(u)/\(s)/\(item.dropFirst(5)).\(formato == "m3u8" ? "m3u8" : "ts")")
         }
         if item.hasPrefix("movie:") {
             return URL(string: "\(base)/movie/\(u)/\(s)/\(item.dropFirst(6))")
@@ -200,7 +204,7 @@ struct Xtream {
     func pedir(_ acao: String?, _ extra: [URLQueryItem] = [], prazo: TimeInterval = 30) async throws -> Any {
         guard let url = api(acao, extra) else { throw ErroDeServidor(mensagem: String(localized: "Endereço inválido.")) }
         var pedido = URLRequest(url: url, timeoutInterval: prazo)
-        pedido.setValue("LibertyX", forHTTPHeaderField: "User-Agent")
+        pedido.setValue(agente ?? "LibertyX", forHTTPHeaderField: "User-Agent")
         let (dados, resposta) = try await IPTV.sessao.data(for: pedido)
         if let http = resposta as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw ErroIPTV.http(http.statusCode)
@@ -554,7 +558,7 @@ final class IPTV: ObservableObject {
         switch fonte {
         case .m3u(let url):
             var pedido = URLRequest(url: url, timeoutInterval: 90)
-            pedido.setValue("LibertyX", forHTTPHeaderField: "User-Agent")
+            pedido.setValue(conta.agenteIPTV ?? "LibertyX", forHTTPHeaderField: "User-Agent")
             let (dados, resposta) = try await sessao.data(for: pedido)
             if let http = resposta as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw ErroIPTV.http(http.statusCode)
@@ -596,7 +600,8 @@ final class IPTV: ObservableObject {
         guard case .xtream(let servidores, let usuario, let senha)? = FonteIPTV.da(conta),
               let primeiro = servidores.first else { return nil }
         let ativo = servidorAtivo(conta).flatMap { servidores.contains($0) ? $0 : nil } ?? primeiro
-        return Xtream(base: ativo, usuario: usuario, senha: senha)
+        return Xtream(base: ativo, usuario: usuario, senha: senha,
+                      formato: conta.formatoIPTV ?? "ts", agente: conta.agenteIPTV)
     }
 
     /// Faz o trabalho no endereço que respondeu por último e, se ele não
@@ -613,7 +618,8 @@ final class IPTV: ObservableObject {
         var ultimo: Error = ErroIPTV.naoEhXtream
         for base in ordem where servidores.contains(base) {
             do {
-                let r = try await trabalho(Xtream(base: base, usuario: usuario, senha: senha))
+                let r = try await trabalho(Xtream(base: base, usuario: usuario, senha: senha,
+                                                  formato: conta.formatoIPTV ?? "ts", agente: conta.agenteIPTV))
                 if base != ativo {
                     UserDefaults.standard.set(base, forKey: "iptv.servidor.\(conta.id.uuidString)")
                     LabLog.passo("iptv: endereço ativo trocado (\(ordem.firstIndex(of: base).map { $0 + 1 } ?? 0) de \(ordem.count))")

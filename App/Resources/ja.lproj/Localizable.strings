@@ -500,3 +500,8 @@
 "Enviar" = "送信";
 "Enviado" = "送信済み";
 "Versão de teste: toque em Enviar e este registro vai direto para o desenvolvedor, sem senhas." = "テスト版: 「送信」をタップすると、この記録がパスワード抜きで開発者に直接届きます。";
+"Formato dos canais" = "チャンネルの形式";
+"TS (padrão)" = "TS(標準)";
+"User-Agent (opcional)" = "User-Agent(任意)";
+"Avançado" = "詳細設定";
+"Se os canais demoram a abrir ou travam ao trocar, experimente o formato HLS. O User-Agent é como o app se apresenta ao provedor: use só se o provedor pedir um. Em branco, o padrão." = "チャンネルが開くまで時間がかかる、または切り替え時に止まる場合は、HLS 形式を試してください。User-Agent はアプリがプロバイダーに名乗る名前です。プロバイダーに指定された場合のみ入力してください。空欄なら標準です。";

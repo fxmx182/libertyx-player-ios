@@ -363,13 +363,15 @@ final class VLCEngine: NSObject, PlaybackEngine {
             // pedido pelo nome, e uma das opções saiu da versão.
             media.addOption(":network-caching=700")
 
-        case .iptv(_, let item) where IPTV.ehAoVivo(item):
+        case .iptv(let id, let item):
             // Ao vivo não tem busca: mais folga custa só um instante a mais
             // para o canal abrir, e segura as engasgadas do provedor.
-            media.addOption(":network-caching=2000")
-
-        case .iptv:
-            media.addOption(":network-caching=1000")
+            media.addOption(IPTV.ehAoVivo(item) ? ":network-caching=2000" : ":network-caching=1000")
+            // O User-Agent da conta, quando o provedor exige um (o VLC direto
+            // se apresenta como VLC).
+            if let agente = ContasDeRede.shared.conta(id)?.agenteIPTV {
+                media.addOption(":http-user-agent=\(agente)")
+            }
 
         case .file:
             media.addOption(":file-caching=500")
@@ -442,13 +444,15 @@ final class VLCEngine: NSObject, PlaybackEngine {
                 : (IPTV.ehAoVivo(item) ? "fluxo ao vivo" : "faixas")
             LabLog.passo("iptv: \(url.scheme ?? "?")://\(url.host ?? "?") " + (pelaPonte ? "pela ponte (\(modo))" : "direto no VLC"))
             guard pelaPonte else { return url }
+            let cabecalhos = conta.agenteIPTV.map { ["User-Agent": $0] } ?? [:]
             if url.pathExtension.lowercased() == "m3u8" {
-                return try await PonteHTTP.shared.endereco(paraLista: url)
+                return try await PonteHTTP.shared.endereco(paraLista: url, cabecalhos: cabecalhos)
             }
             if IPTV.ehAoVivo(item) {
-                return try await PonteHTTP.shared.endereco(paraFluxo: url)
+                return try await PonteHTTP.shared.endereco(paraFluxo: url, cabecalhos: cabecalhos)
             }
-            return try await PonteHTTP.shared.endereco(para: url, nome: url.lastPathComponent.isEmpty ? "video" : url.lastPathComponent)
+            return try await PonteHTTP.shared.endereco(para: url, cabecalhos: cabecalhos,
+                                                       nome: url.lastPathComponent.isEmpty ? "video" : url.lastPathComponent)
         }
     }
 
