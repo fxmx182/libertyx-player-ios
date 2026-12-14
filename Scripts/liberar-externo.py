@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Libera um build do TestFlight para os grupos externos (Família e amigos e
-Público, o do link público https://testflight.apple.com/join/vhrP1E9j).
+"""Libera um build do TestFlight para o grupo externo Família e amigos.
+
+O grupo Público (link https://testflight.apple.com/join/vhrP1E9j) foi fechado
+em 14/12/2026 a pedido do dono: link desligado e nenhum build novo vai para
+ele. Quem entrou por lá fica com o que já tinha até o build expirar.
 
 O grupo interno recebe todo build sozinho; o externo não: cada build novo
 precisa entrar no grupo, ganhar o texto do "O que testar" e ir para a revisão
@@ -19,7 +22,6 @@ from asc import chamar
 APP = "6826934911"
 GRUPOS_EXTERNOS = (
     "7ea05856-66ba-413b-961a-384e2096787f",  # Família e amigos
-    "cc2bca21-91de-445c-a10a-8653c3b3d123",  # Público (link, limite de 1000)
 )
 
 
