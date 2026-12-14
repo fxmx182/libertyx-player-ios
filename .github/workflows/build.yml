@@ -253,7 +253,9 @@ jobs:
     needs: vlckit-atual
     # O branch vlckit4-proprio também: os builds dele vão só para o grupo
     # interno (o liberar-externo.py é que leva um build aos testadores).
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/vlckit4-proprio') && needs.vlckit-atual.outputs.atual == '1'
+    # Rodado à mão (workflow_dispatch) em qualquer ramo, também: é o jeito de
+    # testar um ramo no iPhone do dono sem mexer no main nem no .ipa público.
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/vlckit4-proprio' || github.event_name == 'workflow_dispatch') && needs.vlckit-atual.outputs.atual == '1'
     runs-on: xcode-27
     timeout-minutes: 70
 
