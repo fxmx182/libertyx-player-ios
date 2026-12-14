@@ -464,7 +464,7 @@ struct IPTVView: View {
             if parte == .aoVivo { UserDefaults.standard.set(novo, forKey: "iptv.grupo.\(conta.id.uuidString)") }
         }
         .task {
-            iptv.preparar(conta)
+            await iptv.preparar(conta)
             grupo = UserDefaults.standard.string(forKey: "iptv.grupo.\(conta.id.uuidString)")
             if let grupo, grupo != Self.favoritos, lista?.gruposDeCanais.contains(grupo) != true { self.grupo = nil }
             await atualizar(forcar: false)
@@ -846,7 +846,7 @@ struct SerieIPTVView: View {
 @MainActor
 func controladorDeCanais(conta: ContaDeRede, itens: [MediaItem], atual: Int,
                          aoEscolher: @escaping (Int) -> Void) -> UIViewController {
-    IPTV.shared.preparar(conta)
+    Task { await IPTV.shared.preparar(conta) }
     let tela = UIHostingController(rootView: CanaisNoPlayer(conta: conta, itens: itens, atual: atual, aoEscolher: aoEscolher))
     tela.overrideUserInterfaceStyle = .dark
     tela.modalPresentationStyle = .pageSheet

@@ -515,18 +515,30 @@ final class IPTV: ObservableObject {
     // MARK: Lista
 
     /// A lista na memória ou, na primeira vez, a do disco.
-    func lista(_ conta: ContaDeRede) -> ListaIPTV? {
-        if let l = listas[conta.id] { return l }
-        guard let dados = try? Data(contentsOf: arquivo(conta, "lista")),
-              let l = try? JSONDecoder().decode(ListaIPTV.self, from: dados) else { return nil }
-        listas[conta.id] = l
-        return l
+    /// A lista já na memória, ou a do disco lida fora da linha principal.
+    ///
+    /// Nunca ler o disco na linha principal: lista e guia guardados chegam a
+    /// dezenas de MB, e decodificar levava segundos — se o app ia para o
+    /// fundo nessa hora, o iOS o matava por não responder (build 106).
+    func lista(_ conta: ContaDeRede) async -> ListaIPTV? {
+        if listas[conta.id] == nil, let l = await Self.lerDoDisco(ListaIPTV.self, arquivo(conta, "lista")),
+           listas[conta.id] == nil {
+            listas[conta.id] = l
+        }
+        return listas[conta.id]
+    }
+
+    nonisolated private static func lerDoDisco<T: Decodable>(_ tipo: T.Type, _ url: URL) async -> T? {
+        await Task.detached(priority: .userInitiated) { () -> T? in
+            guard let dados = try? Data(contentsOf: url) else { return nil }
+            return try? JSONDecoder().decode(T.self, from: dados)
+        }.value
     }
 
     /// Lê a lista do provedor e guarda. Sem `forcar`, só se a guardada tem
     /// mais de 12 horas.
     func atualizar(_ conta: ContaDeRede, forcar: Bool = false) async throws {
-        if !forcar, let atual = lista(conta), Date().timeIntervalSince(atual.lidaEm) < 12 * 3600 { return }
+        if !forcar, let atual = await lista(conta), Date().timeIntervalSince(atual.lidaEm) < 12 * 3600 { return }
         guardar(conta, try await Self.ler(conta))
     }
 
@@ -561,10 +573,10 @@ final class IPTV: ObservableObject {
 
     /// Traz do disco o que já foi lido da conta. Chamar fora do desenho das
     /// telas (no `.task`): carregar publica mudanças.
-    func preparar(_ conta: ContaDeRede) {
-        _ = lista(conta)
-        _ = guia(conta)
+    func preparar(_ conta: ContaDeRede) async {
         _ = carregarFavoritos(conta)
+        _ = await lista(conta)
+        _ = await guia(conta)
     }
 
     // MARK: Servidor que responde
@@ -625,9 +637,9 @@ final class IPTV: ObservableObject {
 
     // MARK: Tocar
 
-    func url(_ conta: ContaDeRede, item: String) throws -> URL {
+    func url(_ conta: ContaDeRede, item: String) async throws -> URL {
         if item.hasPrefix("m3u:") || item.hasPrefix("m3uv:") {
-            let l = lista(conta)
+            let l = await lista(conta)
             let texto = l?.canais.first(where: { $0.id == item })?.url ?? l?.filmes.first(where: { $0.id == item })?.url
             guard let texto, let url = URL(string: texto) else { throw ErroIPTV.semEndereco }
             return url
@@ -649,12 +661,12 @@ final class IPTV: ObservableObject {
 
     // MARK: Guia
 
-    func guia(_ conta: ContaDeRede) -> GuiaIPTV? {
-        if let g = guias[conta.id] { return g }
-        guard let dados = try? Data(contentsOf: arquivo(conta, "guia")),
-              let g = try? JSONDecoder().decode(GuiaIPTV.self, from: dados) else { return nil }
-        guias[conta.id] = g
-        return g
+    func guia(_ conta: ContaDeRede) async -> GuiaIPTV? {
+        if guias[conta.id] == nil, let g = await Self.lerDoDisco(GuiaIPTV.self, arquivo(conta, "guia")),
+           guias[conta.id] == nil {
+            guias[conta.id] = g
+        }
+        return guias[conta.id]
     }
 
     /// Do guia já na memória (ver `preparar`) — pode ser chamado ao desenhar.
@@ -671,14 +683,17 @@ final class IPTV: ObservableObject {
 
     /// Baixa o guia da conta, se há um e o guardado tem mais de 6 horas.
     func atualizarGuia(_ conta: ContaDeRede, forcar: Bool = false) async {
-        guard !lendoGuia.contains(conta.id), let l = lista(conta) else { return }
-        if !forcar, let g = guia(conta), Date().timeIntervalSince(g.lidoEm) < 6 * 3600 { return }
+        guard !lendoGuia.contains(conta.id), let l = await lista(conta) else { return }
+        if !forcar, let g = await guia(conta), Date().timeIntervalSince(g.lidoEm) < 6 * 3600 { return }
         let endereco = conta.guiaDeProgramacao?.isEmpty == false ? conta.guiaDeProgramacao : (xtream(conta)?.guia?.absoluteString ?? l.guia)
         guard let endereco, let url = URL(string: endereco) else { return }
         lendoGuia.insert(conta.id)
         defer { lendoGuia.remove(conta.id) }
-        let ids = Set(l.canais.compactMap { $0.guia?.lowercased() })
-        let nomes = Set(l.canais.filter { $0.guia == nil }.map { GuiaXMLTV.chaveDeNome($0.nome) })
+        let canais = l.canais
+        let (ids, nomes) = await Task.detached(priority: .utility) { () -> (Set<String>, Set<String>) in
+            (Set(canais.compactMap { $0.guia?.lowercased() }),
+             Set(canais.filter { $0.guia == nil }.map { GuiaXMLTV.chaveDeNome($0.nome) }))
+        }.value
         do {
             let lido = try await GuiaXMLTV.baixar(url, ids: ids, nomes: nomes, pasta: pasta)
             guias[conta.id] = lido

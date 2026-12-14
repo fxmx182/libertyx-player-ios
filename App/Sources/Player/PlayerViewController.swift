@@ -481,6 +481,7 @@ final class PlayerViewController: UIViewController {
         }
         encerrado = false
         inicioDaSessao = Date()
+        vigiarAberturaDoCanal()
         Historico.shared.registrar(item)
         Task { @MainActor in
             do {
@@ -838,6 +839,33 @@ final class PlayerViewController: UIViewController {
             }
         }
         return true
+    }
+
+    /// O vigia do canal que está abrindo (ver `vigiarAberturaDoCanal`).
+    private var vigiaDoCanal: DispatchWorkItem?
+
+    /// Canal ao vivo que não começa a tocar em 10 s: desiste e pede de novo.
+    ///
+    /// Servidor de IPTV às vezes engole o pedido: o canal fica "abrindo" por
+    /// dois minutos e só então vem um "504 Gateway Time-out" — e o pedido
+    /// seguinte abre em um segundo (registro de 14/12, build 106). Esperar os
+    /// dois minutos não ajuda ninguém. Pedir de novo também solta a conexão
+    /// presa, que em conta de uma tela só bloqueia a próxima.
+    private func vigiarAberturaDoCanal() {
+        vigiaDoCanal?.cancel()
+        guard item.origin.ehAoVivo else { return }
+        ultimoTempo = 0
+        let origem = item.origin
+        let vigia = DispatchWorkItem { [weak self] in
+            guard let self, self.item.origin == origem, !self.encerrado, self.ultimoTempo <= 0,
+                  !self.didPresentError else { return }
+            LabLog.problem("canal ao vivo não começou em 10 s: pedindo de novo")
+            if !self.reabrirCanal() {
+                self.presentError(String(localized: "O provedor não respondeu. Tente de novo ou escolha outro canal."))
+            }
+        }
+        vigiaDoCanal = vigia
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: vigia)
     }
 
     private func handlePlaybackEnded() {

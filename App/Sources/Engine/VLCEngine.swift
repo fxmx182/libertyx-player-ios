@@ -423,7 +423,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
             guard let conta = ContasDeRede.shared.conta(id) else {
                 throw PlaybackError.loadFailed(String(localized: "servidor não encontrado"))
             }
-            let url = try IPTV.shared.url(conta, item: item)
+            let url = try await IPTV.shared.url(conta, item: item)
             // Filme e episódio por HTTPS passam pela ponte, por causa do TLS
             // 1.3 (ver PonteHTTP); ao vivo é fluxo sem fim, e a ponte trabalha
             // por faixas de bytes — vai direto.

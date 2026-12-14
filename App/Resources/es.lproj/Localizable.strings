@@ -500,3 +500,4 @@
 "Endereço ou arquivo da lista" = "Dirección o archivo de la lista";
 "Cole o endereço da lista ou escolha um arquivo .m3u baixado (no app Arquivos, na pasta Downloads). Endereço do tipo get.php com usuário e senha vira uma conta Xtream, que também traz filmes, séries e o guia." = "Pega la dirección de la lista o elige un archivo .m3u descargado (en la app Archivos, carpeta Descargas). Una dirección del tipo get.php con usuario y contraseña se convierte en una cuenta Xtream, que también trae películas, series y la guía.";
 "Não deu para ler esse arquivo." = "No se pudo leer ese archivo.";
+"O provedor não respondeu. Tente de novo ou escolha outro canal." = "El proveedor no respondió. Inténtalo de nuevo o elige otro canal.";
