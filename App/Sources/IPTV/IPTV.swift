@@ -100,6 +100,11 @@ extension MediaOrigin {
 enum FonteIPTV {
     case xtream(servidores: [String], usuario: String, senha: String)
     case m3u(URL)
+    /// Lista vinda de um arquivo, guardada dentro do app (ver `IPTV.arquivoDaLista`).
+    case arquivo(URL)
+
+    /// No Keychain, no lugar do endereço: `arquivo:<nome dentro do app>`.
+    static let prefixoDeArquivo = "arquivo:"
 
     /// - Parameter segredo: a senha ou a lista ainda não guardadas (o teste do
     ///   cadastro); sem ele, a do Keychain.
@@ -107,6 +112,7 @@ enum FonteIPTV {
     static func da(_ conta: ContaDeRede, segredo: String? = nil) -> FonteIPTV? {
         let segredo = segredo ?? ContasDeRede.shared.segredo(conta) ?? ""
         if conta.usuario.isEmpty {
+            if segredo.hasPrefix(prefixoDeArquivo) { return .arquivo(IPTV.arquivoDaLista(segredo)) }
             return URL(string: segredo).map { .m3u($0) }
         }
         let servidores = ([conta.endereco] + (conta.reservas ?? []))
@@ -489,6 +495,19 @@ final class IPTV: ObservableObject {
         return p
     }()
 
+    /// Onde fica a lista de uma conta de arquivo. Em Application Support, e
+    /// não no cache: o iOS apaga o cache quando falta espaço, e a lista não
+    /// teria de onde voltar. O caminho é refeito a cada vez porque a pasta do
+    /// app muda de lugar a cada atualização.
+    nonisolated static func arquivoDaLista(_ segredo: String) -> URL {
+        let nome = segredo.hasPrefix(FonteIPTV.prefixoDeArquivo)
+            ? String(segredo.dropFirst(FonteIPTV.prefixoDeArquivo.count)) : segredo
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Listas IPTV", isDirectory: true)
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent((nome as NSString).lastPathComponent)
+    }
+
     nonisolated static func ehAoVivo(_ item: String) -> Bool {
         item.hasPrefix("live:") || item.hasPrefix("m3u:")
     }
@@ -522,6 +541,9 @@ final class IPTV: ObservableObject {
             if let http = resposta as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw ErroIPTV.http(http.statusCode)
             }
+            return try await Task.detached(priority: .userInitiated) { try LeitorM3U.ler(dados) }.value
+        case .arquivo(let url):
+            let dados = try Data(contentsOf: url)
             return try await Task.detached(priority: .userInitiated) { try LeitorM3U.ler(dados) }.value
         case .xtream:
             return try await shared.comServidor(conta, segredo: segredo) { try await $0.lerTudo() }
@@ -698,6 +720,7 @@ final class IPTV: ObservableObject {
         for nome in ["lista", "guia"] {
             try? FileManager.default.removeItem(at: pasta.appendingPathComponent("\(id.uuidString)-\(nome).json"))
         }
+        try? FileManager.default.removeItem(at: Self.arquivoDaLista("\(id.uuidString).m3u"))
         for chave in ["iptv.servidor.", "iptv.favoritos."] {
             UserDefaults.standard.removeObject(forKey: chave + id.uuidString)
         }

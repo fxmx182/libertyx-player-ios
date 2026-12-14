@@ -494,3 +494,9 @@
 "Tirar dos favoritos" = "Remove from favorites";
 "Todos" = "All";
 "Toque e segure um canal, ou deslize para a esquerda, para pôr nos favoritos." = "Touch and hold a channel, or swipe left, to add it to favorites.";
+"Arquivo da lista" = "List file";
+"Trocar arquivo…" = "Change file…";
+"Escolher arquivo .m3u…" = "Choose .m3u file…";
+"Endereço ou arquivo da lista" = "List address or file";
+"Cole o endereço da lista ou escolha um arquivo .m3u baixado (no app Arquivos, na pasta Downloads). Endereço do tipo get.php com usuário e senha vira uma conta Xtream, que também traz filmes, séries e o guia." = "Paste the list address or choose a downloaded .m3u file (in the Files app, Downloads folder). A get.php address with a username and password becomes an Xtream account, which also brings movies, series and the guide.";
+"Não deu para ler esse arquivo." = "Couldn't read that file.";

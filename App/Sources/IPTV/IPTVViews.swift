@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 // MARK: - Cadastro
 
@@ -21,6 +22,9 @@ struct FormularioDeConta: View {
 /// uma lista M3U. Salvar já lê a lista — é o teste, e a conta abre na hora.
 struct ContaIPTVEditView: View {
     let conta: ContaDeRede?
+    /// Um .m3u aberto de fora (Arquivos, Safari, "Abrir com"): o formulário
+    /// já vem com ele.
+    var arquivoInicial: ArquivoM3U? = nil
 
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var contas = ContasDeRede.shared
@@ -38,7 +42,11 @@ struct ContaIPTVEditView: View {
     @State private var guia = ""
     @State private var testando = false
     @State private var falha: String?
-    @State private var resumo: String?
+    /// O .m3u escolhido agora, ainda não guardado.
+    @State private var arquivo: ArquivoM3U?
+    /// Editando uma conta que já é de arquivo: o nome dele.
+    @State private var arquivoGuardado: String?
+    @State private var escolhendoArquivo = false
 
     private var valido: Bool {
         switch modo {
@@ -47,7 +55,8 @@ struct ContaIPTVEditView: View {
                 && !usuario.trimmingCharacters(in: .whitespaces).isEmpty
                 && (!senha.isEmpty || conta != nil)
         case .m3u:
-            return !enderecoDaLista.trimmingCharacters(in: .whitespaces).isEmpty
+            return arquivo != nil || arquivoGuardado != nil
+                || !enderecoDaLista.trimmingCharacters(in: .whitespaces).isEmpty
         }
     }
 
@@ -89,12 +98,35 @@ struct ContaIPTVEditView: View {
                         Text("Provedor costuma mudar de endereço quando trava. Coloque aqui os outros endereços que ele passar: se o principal não responder, o app tenta estes, na ordem, com o mesmo usuário e senha.")
                     }
                 } else {
-                    Section {
-                        campoDeEndereco("http://exemplo.com/lista.m3u", $enderecoDaLista)
-                    } header: {
-                        Text("Endereço da lista")
-                    } footer: {
-                        Text("Se o endereço for do tipo get.php com usuário e senha, o app cria uma conta Xtream, que também traz filmes, séries e o guia.")
+                    if let nomeDoArquivo = arquivo?.nome ?? arquivoGuardado {
+                        Section("Arquivo da lista") {
+                            HStack {
+                                Label(nomeDoArquivo, systemImage: "doc.text")
+                                    .lineLimit(1)
+                                Spacer()
+                                Button {
+                                    arquivo = nil
+                                    arquivoGuardado = nil
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            Button("Trocar arquivo…") { escolhendoArquivo = true }
+                        }
+                    } else {
+                        Section {
+                            campoDeEndereco("http://exemplo.com/lista.m3u", $enderecoDaLista)
+                            Button {
+                                escolhendoArquivo = true
+                            } label: {
+                                Label("Escolher arquivo .m3u…", systemImage: "doc.badge.plus")
+                            }
+                        } header: {
+                            Text("Endereço ou arquivo da lista")
+                        } footer: {
+                            Text("Cole o endereço da lista ou escolha um arquivo .m3u baixado (no app Arquivos, na pasta Downloads). Endereço do tipo get.php com usuário e senha vira uma conta Xtream, que também traz filmes, séries e o guia.")
+                        }
                     }
                 }
 
@@ -135,6 +167,16 @@ struct ContaIPTVEditView: View {
                 }
             }
             .onAppear(perform: preencher)
+            .fileImporter(isPresented: $escolhendoArquivo, allowedContentTypes: ArquivoM3U.tipos) { resultado in
+                guard case .success(let url) = resultado else { return }
+                if let lido = ArquivoM3U.ler(url) {
+                    arquivo = lido
+                    falha = nil
+                    if nome.isEmpty { nome = lido.apelido }
+                } else {
+                    falha = String(localized: "Não deu para ler esse arquivo.")
+                }
+            }
         }
     }
 
@@ -146,12 +188,22 @@ struct ContaIPTVEditView: View {
     }
 
     private func preencher() {
+        if let arquivoInicial, conta == nil, arquivo == nil {
+            modo = .m3u
+            arquivo = arquivoInicial
+            if nome.isEmpty { nome = arquivoInicial.apelido }
+        }
         guard let conta else { return }
         nome = conta.nome
         guia = conta.guiaDeProgramacao ?? ""
         if conta.usuario.isEmpty {
             modo = .m3u
-            enderecoDaLista = contas.segredo(conta) ?? ""
+            let segredo = contas.segredo(conta) ?? ""
+            if segredo.hasPrefix(FonteIPTV.prefixoDeArquivo) {
+                arquivoGuardado = conta.endereco
+            } else {
+                enderecoDaLista = segredo
+            }
         } else {
             modo = .xtream
             servidor = conta.endereco
@@ -170,12 +222,21 @@ struct ContaIPTVEditView: View {
         if modo == .xtream {
             let mantida = senha.isEmpty ? (conta.flatMap { contas.segredo($0) } ?? "") : senha
             xtream = (servidor, usuario.trimmingCharacters(in: .whitespaces), mantida)
-        } else if let doXtream = Xtream.daLista(enderecoDaLista) {
+        } else if arquivo == nil, arquivoGuardado == nil, let doXtream = Xtream.daLista(enderecoDaLista) {
             xtream = doXtream
         }
 
         let segredo: String
-        if let xtream {
+        if modo == .m3u, let arquivo {
+            // O arquivo vai para dentro do app: o original pode sumir do
+            // Downloads, e a conta continua abrindo.
+            nova.endereco = arquivo.nome
+            nova.usuario = ""
+            nova.reservas = nil
+            segredo = FonteIPTV.prefixoDeArquivo + "\(nova.id.uuidString).m3u"
+        } else if modo == .m3u, arquivoGuardado != nil, let atual = conta.flatMap({ contas.segredo($0) }) {
+            segredo = atual
+        } else if let xtream {
             nova.endereco = Xtream.normalizar(xtream.servidor)
             nova.usuario = xtream.usuario
             let principal = nova.endereco
@@ -199,7 +260,14 @@ struct ContaIPTVEditView: View {
         nova.nome = nome.trimmingCharacters(in: .whitespaces).isEmpty ? nova.enderecoCurto : nome
 
         do {
-            let lida = try await IPTV.ler(nova, segredo: segredo)
+            let lida: ListaIPTV
+            if modo == .m3u, let arquivo {
+                let dados = arquivo.dados
+                lida = try await Task.detached(priority: .userInitiated) { try LeitorM3U.ler(dados) }.value
+                try dados.write(to: IPTV.arquivoDaLista(segredo), options: .atomic)
+            } else {
+                lida = try await IPTV.ler(nova, segredo: segredo)
+            }
             contas.salvar(nova, segredo: segredo)
             IPTV.shared.guardar(nova, lida)
             Task { await IPTV.shared.atualizarGuia(nova, forcar: true) }
@@ -209,6 +277,36 @@ struct ContaIPTVEditView: View {
         } catch {
             falha = error.localizedDescription
         }
+    }
+}
+
+/// Um .m3u lido de um arquivo do aparelho.
+struct ArquivoM3U: Identifiable {
+    let id = UUID()
+    let nome: String
+    let dados: Data
+
+    /// O nome sem a extensão, para o apelido da conta.
+    var apelido: String { (nome as NSString).deletingPathExtension }
+
+    static let tipos: [UTType] = {
+        var t: [UTType] = [.m3uPlaylist]
+        if let m3u8 = UTType(filenameExtension: "m3u8") { t.append(m3u8) }
+        // Lista baixada pelo navegador às vezes chega como texto ou sem tipo.
+        return t + [.plainText, .data]
+    }()
+
+    static func ehLista(_ url: URL) -> Bool {
+        ["m3u", "m3u8"].contains(url.pathExtension.lowercased())
+    }
+
+    /// Lê com o escopo de segurança aberto: o arquivo vem do Arquivos, fora
+    /// do app. Lista acima de 200 MB não é lista.
+    static func ler(_ url: URL) -> ArquivoM3U? {
+        let escopo = url.startAccessingSecurityScopedResource()
+        defer { if escopo { url.stopAccessingSecurityScopedResource() } }
+        guard let dados = try? Data(contentsOf: url), !dados.isEmpty, dados.count < 200_000_000 else { return nil }
+        return ArquivoM3U(nome: url.lastPathComponent, dados: dados)
     }
 }
 

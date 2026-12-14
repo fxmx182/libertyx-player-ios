@@ -9,6 +9,8 @@ struct LabPlayerApp: App {
     /// O guia aparece enquanto isto for falso: na primeira abertura, e de novo
     /// quando a Visualização pede para rever.
     @AppStorage(Guia.chave) private var guiaVisto = false
+    /// Uma lista .m3u aberta de fora ("Abrir com" no Arquivos ou no Safari).
+    @State private var listaAberta: ArquivoM3U?
 
     init() {
         // Antes da primeira tela: sem isto o app não aparece no Arquivos, e o
@@ -51,6 +53,15 @@ struct LabPlayerApp: App {
                 // A letra do app para todo texto que não pedir outra.
                 .font(LabFont.swiftUI(16, .medium))
                 .background(LabTheme.background.ignoresSafeArea())
+                .onOpenURL { url in
+                    guard ArquivoM3U.ehLista(url), let lida = ArquivoM3U.ler(url) else { return }
+                    listaAberta = lida
+                }
+                .sheet(item: $listaAberta) { lida in
+                    ContaIPTVEditView(conta: nil, arquivoInicial: lida)
+                        .tint(LabTheme.accent)
+                        .font(LabFont.swiftUI(16, .medium))
+                }
                 .fullScreenCover(isPresented: Binding(get: { !guiaVisto },
                                                       set: { if !$0 { guiaVisto = true } })) {
                     GuiaDeBoasVindas { guiaVisto = true }

@@ -484,3 +484,9 @@
 "Tirar dos favoritos" = "お気に入りから削除";
 "Todos" = "すべて";
 "Toque e segure um canal, ou deslize para a esquerda, para pôr nos favoritos." = "チャンネルを長押しするか左にスワイプすると、お気に入りに追加できます。";
+"Arquivo da lista" = "リストのファイル";
+"Trocar arquivo…" = "ファイルを変更…";
+"Escolher arquivo .m3u…" = ".m3u ファイルを選択…";
+"Endereço ou arquivo da lista" = "リストのアドレスまたはファイル";
+"Cole o endereço da lista ou escolha um arquivo .m3u baixado (no app Arquivos, na pasta Downloads). Endereço do tipo get.php com usuário e senha vira uma conta Xtream, que também traz filmes, séries e o guia." = "リストのアドレスを貼り付けるか、ダウンロードした .m3u ファイルを選んでください (「ファイル」アプリの「ダウンロード」フォルダ)。ユーザー名とパスワード付きの get.php のアドレスは Xtream アカウントになり、映画、シリーズ、番組表も読み込みます。";
+"Não deu para ler esse arquivo." = "このファイルを読み込めませんでした。";
