@@ -104,8 +104,30 @@ final class RegistroDeErros: NSObject, @unchecked Sendable {
         fila.sync { gravar(linha) }
     }
 
+    /// Usuário e senha que vêm dentro de endereços — o IPTV os põe no
+    /// caminho (`/live/usuario/senha/123.ts`) e na consulta
+    /// (`?username=…&password=…`), e o VLC escreve o endereço inteiro no aviso
+    /// de erro. O registro é para mandar ao suporte: nada disso pode ir junto.
+    private static let segredos: [(NSRegularExpression, String)] = [
+        (#"(/(?:live|movie|series|timeshift)/)[^/\s']+/[^/\s']+/"#, "$1•••/•••/"),
+        (#"((?:username|password|token|api_key|apikey|pass|pwd)=)[^&\s']+"#, "$1•••"),
+        (#"(://)[^/@\s']+@"#, "$1•••@"),
+    ].compactMap { padrao, troca in
+        (try? NSRegularExpression(pattern: padrao, options: [.caseInsensitive])).map { ($0, troca) }
+    }
+
+    static func semSegredos(_ texto: String) -> String {
+        guard texto.contains("/") || texto.contains("=") else { return texto }
+        var saida = texto
+        for (expressao, troca) in segredos {
+            saida = expressao.stringByReplacingMatches(in: saida, range: NSRange(saida.startIndex..., in: saida),
+                                                       withTemplate: troca)
+        }
+        return saida
+    }
+
     private func gravar(_ linha: String) {
-        let dados = Data(linha.utf8)
+        let dados = Data(Self.semSegredos(linha).utf8)
         if let alca = try? FileHandle(forWritingTo: arquivo) {
             alca.seekToEndOfFile()
             alca.write(dados)
