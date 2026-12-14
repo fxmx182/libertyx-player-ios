@@ -169,7 +169,7 @@ struct ArquivosView: View {
                         // para a lista vazia não ser um beco sem saída.
                         NavigationLink { SMBServersView(grupo: .servidores) } label: {
                             LinhaDeLugar(simbolo: "plus", titulo: String(localized: "Adicionar servidor"),
-                                         subtitulo: String(localized: "SMB, WebDAV, Jellyfin e Emby"), seta: false)
+                                         subtitulo: String(localized: "SMB, WebDAV, Jellyfin, Emby e IPTV"), seta: false)
                         }
                         .buttonStyle(.plain)
                     }
@@ -352,7 +352,7 @@ struct ProcurarView: View {
         // esta tarefa ainda no sono.
         try? await Task.sleep(for: .milliseconds(450))
         guard !Task.isCancelled else { return }
-        let alvos = contas.contas.filter { $0.tipo != .webdav }
+        let alvos = contas.contas.filter { $0.tipo.ehServidorDeMidia }
         guard !alvos.isEmpty else { return }
         buscando = true
         var achados: [Achados] = []

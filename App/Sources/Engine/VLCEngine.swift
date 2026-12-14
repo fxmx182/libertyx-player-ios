@@ -356,6 +356,14 @@ final class VLCEngine: NSObject, PlaybackEngine {
             // pedido pelo nome, e uma das opções saiu da versão.
             media.addOption(":network-caching=700")
 
+        case .iptv(_, let item) where IPTV.ehAoVivo(item):
+            // Ao vivo não tem busca: mais folga custa só um instante a mais
+            // para o canal abrir, e segura as engasgadas do provedor.
+            media.addOption(":network-caching=2000")
+
+        case .iptv:
+            media.addOption(":network-caching=1000")
+
         case .file:
             media.addOption(":file-caching=500")
         }
@@ -410,6 +418,19 @@ final class VLCEngine: NSObject, PlaybackEngine {
             // Pela ponte também: o VLC do iPhone não fala TLS 1.3 (ver PonteHTTP).
             guard let url = servidor.urlDoVideo(item) else { return nil }
             return try await PonteHTTP.shared.endereco(para: url, nome: "video")
+
+        case .iptv(let id, let item):
+            guard let conta = ContasDeRede.shared.conta(id) else {
+                throw PlaybackError.loadFailed(String(localized: "servidor não encontrado"))
+            }
+            let url = try IPTV.shared.url(conta, item: item)
+            // Filme e episódio por HTTPS passam pela ponte, por causa do TLS
+            // 1.3 (ver PonteHTTP); ao vivo é fluxo sem fim, e a ponte trabalha
+            // por faixas de bytes — vai direto.
+            if url.scheme == "https", !IPTV.ehAoVivo(item) {
+                return try await PonteHTTP.shared.endereco(para: url, nome: "video")
+            }
+            return url
         }
     }
 
@@ -558,7 +579,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
     /// o dedo parar. A 300 ms cada uma tem chance de mostrar algo.
     private var cadenciaDeRolagem: CFTimeInterval {
         switch origemAtual {
-        case .smb, .remote, .webdav, .midia: return 0.3
+        case .smb, .remote, .webdav, .midia, .iptv: return 0.3
         default:            return 0.08
         }
     }
@@ -643,7 +664,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
     /// imediata, e a busca só acrescentaria um solavanco sem motivo.
     private func recomecarDoPonto() async {
         switch origemAtual {
-        case .smb, .remote, .webdav, .midia:
+        case .smb, .remote, .webdav, .midia, .iptv:
             await seek(to: max(0, currentTime - 0.12), precise: false)
         default:
             break
@@ -858,7 +879,7 @@ extension VLCEngine: VLCMediaPlayerDelegate {
                 // onde o VLC está, para a tela não mentir para sempre.
                 let prazo: CFTimeInterval
                 switch origemAtual {
-                case .smb, .remote, .webdav, .midia: prazo = 2.5
+                case .smb, .remote, .webdav, .midia, .iptv: prazo = 2.5
                 default:            prazo = 1.2
                 }
                 if CACurrentMediaTime() - pendente.desde > prazo {
@@ -1015,6 +1036,7 @@ extension VLCEngine {
         case .webdav: return "WebDAV"
         case .midia:  return "Jellyfin/Emby"
         case .remote: return "endereço"
+        case .iptv(_, let item): return IPTV.ehAoVivo(item) ? "IPTV ao vivo" : "IPTV"
         }
     }
 

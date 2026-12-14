@@ -743,7 +743,9 @@ final class PlayerViewController: UIViewController {
     /// dele; só nos primeiros segundos é que salta para o arquivo anterior.
     /// Sem isso, quem quer reiniciar acaba pulando de faixa sem querer.
     private func goToPrevious() {
-        if engine.currentTime > 3 {
+        // No canal ao vivo "anterior" é sempre o canal de cima: voltar ao
+        // começo não existe.
+        if engine.currentTime > 3, !item.origin.ehAoVivo {
             Task { await engine.seek(to: 0, precise: false) }
             scheduleControlsHide()
             return
@@ -781,8 +783,9 @@ final class PlayerViewController: UIViewController {
     /// pulava para o próximo, e o erro pedia para fechar o app; aqui ele
     /// reabre no mesmo ponto.
     private func reabrirSeALeituraCaiu() -> Bool {
+        if item.origin.ehAoVivo { return reabrirCanal() }
         switch item.origin {
-        case .smb, .webdav, .midia, .remote: break
+        case .smb, .webdav, .midia, .remote, .iptv: break
         case .file: return false
         }
         let duracao = max(engine.duration, ultimaDuracao)
@@ -807,8 +810,43 @@ final class PlayerViewController: UIViewController {
         return true
     }
 
+    /// Canal ao vivo que caiu ou não abriu: tenta de novo, até três vezes em
+    /// dois minutos. Provedor de IPTV troca de endereço quando trava, então
+    /// antes confere se o endereço ainda responde e, se não, passa para um
+    /// dos reservas da conta.
+    private func reabrirCanal() -> Bool {
+        let origem = item.origin
+        let agora = CACurrentMediaTime()
+        var vezes = 1
+        if let antes = reaberturas, antes.origem == origem, agora - antes.quando < 120 {
+            vezes = antes.vezes + 1
+        }
+        guard vezes <= 3 else { return false }
+        reaberturas = (origem, agora, vezes)
+        LabLog.problem("canal ao vivo caiu: reabrindo (\(vezes)ª vez)")
+        hud.show(.text(String(localized: "Reconectando…")))
+        hud.hideAfterDelay(1.5)
+        Task { @MainActor [weak self] in
+            if case .iptv(let id, _) = origem, let conta = ContasDeRede.shared.conta(id) {
+                await IPTV.shared.garantirServidor(conta)
+            }
+            guard let self, self.item.origin == origem else { return }
+            if UIApplication.shared.applicationState == .active {
+                self.loadAndPlay()
+            } else {
+                self.reabrirAoVoltar = true
+            }
+        }
+        return true
+    }
+
     private func handlePlaybackEnded() {
         if reabrirSeALeituraCaiu() { return }
+        if item.origin.ehAoVivo {
+            // Canal não "acaba": se nem reabrindo voltou, o provedor parou.
+            presentError(String(localized: "O canal parou de transmitir. Tente de novo ou escolha outro canal."))
+            return
+        }
         if repeatMode == .one {
             Task { @MainActor in
                 await engine.seek(to: 0, precise: false)
@@ -1437,6 +1475,11 @@ final class PlayerViewController: UIViewController {
             .init(rotulo: String(localized: "Faixa de áudio"), simbolo: "music.note") { [weak self] in self?.showTracks(.audio) },
             .init(rotulo: String(localized: "Legenda"), simbolo: "captions.bubble") { [weak self] in self?.showTracks(.subtitle) },
         ]
+        if item.origin.ehAoVivo, playlist.count > 1 {
+            itens.insert(.init(rotulo: String(localized: "Canais"), simbolo: "list.bullet.rectangle") { [weak self] in
+                self?.mostrarCanais()
+            }, at: 0)
+        }
         if let atrasa = engine as? AtrasaLegenda {
             let atraso = atrasa.atrasoDaLegenda
             let ligado = abs(atraso) >= 0.05
@@ -1696,6 +1739,19 @@ final class PlayerViewController: UIViewController {
             self?.scheduleControlsHide()
         })
         presentSheet(sheet)
+    }
+
+    /// O mini-guia: os canais da lista com o que passa agora, sem sair do
+    /// vídeo. Escolher troca de canal ali mesmo.
+    private func mostrarCanais() {
+        guard case .iptv(let id, _) = item.origin, let conta = ContasDeRede.shared.conta(id) else { return }
+        controlsHideWorkItem?.cancel()
+        let tela = controladorDeCanais(conta: conta, itens: playlist, atual: currentIndex) { [weak self] indice in
+            guard let self else { return }
+            self.dismiss(animated: true)
+            if indice != self.currentIndex { self.switchTo(index: indice) }
+        }
+        present(tela, animated: true)
     }
 
     private func presentSheet(_ sheet: UIAlertController) {

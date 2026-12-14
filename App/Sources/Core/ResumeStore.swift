@@ -64,7 +64,7 @@ final class ResumeStore {
     }
 
     func save(position: Double, duration: Double, for key: String) {
-        guard position.isFinite, position > 0 else { return }
+        guard position.isFinite, position > 0, !key.hasPrefix("aovivo:") else { return }
         // Nos créditos já conta como visto: a marca sai, em vez de mudar.
         if Self.terminou(posicao: position, duracao: duration) {
             if marcas.removeValue(forKey: key) != nil { persist() }

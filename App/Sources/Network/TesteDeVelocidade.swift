@@ -71,7 +71,7 @@ struct AlvoDeTeste: Identifiable, Hashable {
 
     @MainActor static var todos: [AlvoDeTeste] {
         SMBServerStore.shared.servers.map { AlvoDeTeste(origem: .smb($0)) }
-            + ContasDeRede.shared.contas.map { AlvoDeTeste(origem: .conta($0)) }
+            + ContasDeRede.shared.contas.filter { $0.tipo != .iptv }.map { AlvoDeTeste(origem: .conta($0)) }
     }
 }
 

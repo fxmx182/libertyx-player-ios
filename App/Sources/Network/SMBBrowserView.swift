@@ -210,10 +210,10 @@ struct SMBServersView: View {
             SMBServerEditView(server: nil)
         }
         .sheet(item: $novaConta) { tipo in
-            ContaDeRedeEditView(tipo: tipo, conta: nil)
+            FormularioDeConta(tipo: tipo, conta: nil)
         }
         .sheet(item: $editandoConta) { conta in
-            ContaDeRedeEditView(tipo: conta.tipo, conta: conta)
+            FormularioDeConta(tipo: conta.tipo, conta: conta)
         }
         .sheet(item: $editing) { server in
             SMBServerEditView(server: server)
@@ -242,6 +242,11 @@ struct SMBServersView: View {
             }
             Button { novaConta = .emby } label: {
                 Label("Emby", systemImage: ContaDeRede.Tipo.emby.simbolo)
+            }
+        }
+        if grupo.mostra(.iptv) {
+            Button { novaConta = .iptv } label: {
+                Label("IPTV (Xtream, M3U)", systemImage: ContaDeRede.Tipo.iptv.simbolo)
             }
         }
     }

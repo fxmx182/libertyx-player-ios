@@ -45,7 +45,7 @@ enum LegendasAoLado {
                 achadas = try await ServidorDeMidia(conta: conta, token: ContasDeRede.shared.segredo(conta))
                     .legendasExternas(item)
             // No aparelho o próprio VLC acha; por endereço solto não há pasta.
-            case .file, .remote:
+            case .file, .remote, .iptv:
                 return []
             }
         } catch {

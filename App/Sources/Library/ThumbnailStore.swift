@@ -155,7 +155,7 @@ final class ThumbnailStore: ObservableObject {
                     .imagem(itemID) else { return nil }
             return (imagem, item.duration ?? 0)
 
-        case .remote:
+        case .remote, .iptv:
             return nil
         }
     }

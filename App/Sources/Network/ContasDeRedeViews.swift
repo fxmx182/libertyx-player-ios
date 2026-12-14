@@ -41,6 +41,7 @@ struct ContaDeRedeEditView: View {
         case .webdav:   return "https://nuvem.exemplo.com/remote.php/dav/files/usuario/"
         case .jellyfin: return "http://192.168.0.10:8096"
         case .emby:     return "http://192.168.0.10:8096"
+        case .iptv:     return "http://exemplo.com:80"
         }
     }
 
@@ -370,7 +371,12 @@ struct PastaRemotaView: View {
     }
 
     var body: some View {
-        if case .bibliotecas(let conta) = destino {
+        if destino.conta.tipo == .iptv {
+            // IPTV tem tela própria: canais, guia, filmes e séries.
+            IPTVView(conta: destino.conta)
+                .navigationTitle(titulo)
+                .navigationBarTitleDisplayMode(.inline)
+        } else if case .bibliotecas(let conta) = destino {
             // O começo de um Jellyfin ou Emby é a tela de faixas, que se
             // carrega sozinha; as bibliotecas estão nela.
             InicioDoServidorView(conta: conta)

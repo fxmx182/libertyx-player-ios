@@ -10,12 +10,16 @@ struct ContaDeRede: Codable, Identifiable, Hashable {
 
     enum Tipo: String, Codable, CaseIterable {
         case webdav, jellyfin, emby
+        /// Lista de canais: Xtream Codes (servidor, usuário e senha) ou uma
+        /// lista M3U por endereço. Ver `IPTV`.
+        case iptv
 
         var nome: String {
             switch self {
             case .webdav:   return "WebDAV"
             case .jellyfin: return "Jellyfin"
             case .emby:     return "Emby"
+            case .iptv:     return "IPTV"
             }
         }
 
@@ -24,6 +28,7 @@ struct ContaDeRede: Codable, Identifiable, Hashable {
             case .webdav:   return "externaldrive.connected.to.line.below"
             case .jellyfin: return "play.tv"
             case .emby:     return "play.rectangle.on.rectangle"
+            case .iptv:     return "antenna.radiowaves.left.and.right"
             }
         }
 
@@ -33,7 +38,7 @@ struct ContaDeRede: Codable, Identifiable, Hashable {
 
         /// Jellyfin e Emby são o mesmo servidor por dentro — o Jellyfin nasceu
         /// de uma cópia do Emby — e falam a mesma API.
-        var ehServidorDeMidia: Bool { self != .webdav }
+        var ehServidorDeMidia: Bool { self == .jellyfin || self == .emby }
     }
 
     var id: UUID = UUID()
@@ -45,6 +50,13 @@ struct ContaDeRede: Codable, Identifiable, Hashable {
     /// Jellyfin/Emby: o id do usuário no servidor, que entra no caminho de
     /// quase toda chamada. Vem do login.
     var idNoServidor: String?
+    /// IPTV no Xtream: outros endereços do mesmo provedor, tentados em ordem
+    /// quando o principal não responde — provedor de IPTV troca de endereço
+    /// com frequência, e usuário e senha continuam os mesmos.
+    var reservas: [String]?
+    /// IPTV: o endereço do guia de programação (XMLTV), quando não é o que a
+    /// própria lista indica.
+    var guiaDeProgramacao: String?
 
     var url: URL? { URL(string: endereco) }
 
@@ -98,6 +110,7 @@ final class ContasDeRede: ObservableObject {
     func remover(_ conta: ContaDeRede) {
         contas.removeAll { $0.id == conta.id }
         SMBKeychain.delete(for: conta.id)
+        if conta.tipo == .iptv { IPTV.shared.esquecer(conta.id) }
         persistir()
     }
 

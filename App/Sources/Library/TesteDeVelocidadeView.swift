@@ -11,7 +11,7 @@ struct TesteDeVelocidadeView: View {
 
     private var alvos: [AlvoDeTeste] {
         smb.servers.map { AlvoDeTeste(origem: .smb($0)) }
-            + contas.contas.map { AlvoDeTeste(origem: .conta($0)) }
+            + contas.contas.filter { $0.tipo != .iptv }.map { AlvoDeTeste(origem: .conta($0)) }
     }
 
     /// O servidor do velocímetro: o que está sendo medido, senão o tocado por

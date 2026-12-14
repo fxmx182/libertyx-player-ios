@@ -29,6 +29,10 @@ enum MediaOrigin: Equatable, Hashable, Codable {
 
     /// Vídeo de um Jellyfin ou Emby, pelo id do item no servidor.
     case midia(conta: UUID, item: String)
+
+    /// Canal, filme ou episódio de uma conta IPTV (ver `IPTV`). O endereço,
+    /// que leva usuário e senha, é montado só na hora de tocar.
+    case iptv(conta: UUID, item: String)
 }
 
 struct SMBShareRef: Equatable, Hashable, Codable {
@@ -111,6 +115,7 @@ extension MediaOrigin {
         case .remote(let url):   return url.lastPathComponent
         case .webdav(_, let caminho): return (caminho as NSString).lastPathComponent
         case .midia(_, let item):     return item
+        case .iptv(_, let item):      return item
         }
     }
 
@@ -129,6 +134,9 @@ extension MediaOrigin {
             return "webdav:\(conta.uuidString)\(caminho)"
         case .midia(let conta, let item):
             return "midia:\(conta.uuidString)/\(item)"
+        case .iptv(let conta, let item):
+            // "aovivo:" o ResumeStore não guarda: canal não tem onde parou.
+            return (IPTV.ehAoVivo(item) ? "aovivo:" : "iptv:") + "\(conta.uuidString)/\(item)"
         }
     }
 }
