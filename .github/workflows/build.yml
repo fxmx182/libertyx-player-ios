@@ -8,6 +8,11 @@ on:
       - "imagens/**"
   pull_request:
   workflow_dispatch:
+    inputs:
+      loja:
+        description: "Build para a App Store: sem a chave dos relatos (o revisor usa recibo de teste e veria o botão Enviar)"
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -342,7 +347,7 @@ jobs:
             -derivedDataPath build \
             -archivePath "$RUNNER_TEMP/LibertyXPlayer.xcarchive" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            RELATOS_CHAVE="${{ secrets.RELATOS_CHAVE }}" \
+            RELATOS_CHAVE="${{ !inputs.loja && secrets.RELATOS_CHAVE || '' }}" \
             OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
             archive 2>&1 | tee archive.log | grep -E "error:|warning: .*sign|ARCHIVE" || true
           test -d "$RUNNER_TEMP/LibertyXPlayer.xcarchive" || { tail -60 archive.log; exit 1; }
