@@ -342,6 +342,7 @@ jobs:
             -derivedDataPath build \
             -archivePath "$RUNNER_TEMP/LibertyXPlayer.xcarchive" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            RELATOS_CHAVE="${{ secrets.RELATOS_CHAVE }}" \
             OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
             archive 2>&1 | tee archive.log | grep -E "error:|warning: .*sign|ARCHIVE" || true
           test -d "$RUNNER_TEMP/LibertyXPlayer.xcarchive" || { tail -60 archive.log; exit 1; }

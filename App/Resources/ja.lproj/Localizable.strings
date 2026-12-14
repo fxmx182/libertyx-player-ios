@@ -491,3 +491,9 @@
 "Cole o endereço da lista ou escolha um arquivo .m3u baixado (no app Arquivos, na pasta Downloads). Endereço do tipo get.php com usuário e senha vira uma conta Xtream, que também traz filmes, séries e o guia." = "リストのアドレスを貼り付けるか、ダウンロードした .m3u ファイルを選んでください (「ファイル」アプリの「ダウンロード」フォルダ)。ユーザー名とパスワード付きの get.php のアドレスは Xtream アカウントになり、映画、シリーズ、番組表も読み込みます。";
 "Não deu para ler esse arquivo." = "このファイルを読み込めませんでした。";
 "O provedor não respondeu. Tente de novo ou escolha outro canal." = "プロバイダーが応答しませんでした。もう一度試すか、別のチャンネルを選んでください。";
+"Enviar erros ao desenvolvedor" = "エラーを開発者に送信";
+"Versão de teste: quando algo dá errado, este registro vai sozinho para o desenvolvedor, sem senhas. Na versão da App Store nada é enviado." = "テスト版: 問題が起きると、この記録がパスワード抜きで自動的に開発者へ送られます。App Store 版では何も送信されません。";
+"Enviando…" = "送信中…";
+"Enviado. Obrigado!" = "送信しました。ありがとうございます!";
+"Não enviou. Confira a internet." = "送信できませんでした。インターネット接続を確認してください。";
+"Enviar agora" = "今すぐ送信";

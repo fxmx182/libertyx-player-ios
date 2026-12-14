@@ -86,6 +86,8 @@
 	     NSAllowsLocalNetworking NÃO pode vir junto: com ele presente o iOS
 	     ignora NSAllowsArbitraryLoads, e um Jellyfin em HTTP fora da rede de
 	     casa era recusado ("App Transport Security policy requires…"). -->
+	<key>LXRelatosChave</key>
+	<string>$(RELATOS_CHAVE)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

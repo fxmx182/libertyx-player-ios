@@ -12,6 +12,8 @@ struct RegistroDeErrosView: View {
     /// na cópia; na tela, o que importa é o que veio por último.
     private static let tetoDeLinhas = 3000
     @State private var copiado = false
+    @State private var enviarSozinho = RelatosDeTeste.ligado
+    @State private var envio: String?
 
     /// O que vai para a área de transferência: o fim do registro. Colar meio
     /// megabyte numa conversa não ajuda ninguém; o que importa é o que veio
@@ -25,6 +27,7 @@ struct RegistroDeErrosView: View {
                     Text("Se algo deu errado, toque em Copiar e cole a mensagem na conversa de suporte. As senhas não aparecem aqui.")
                         .font(LabFont.swiftUI(13, .medium))
                         .foregroundStyle(LabTheme.muted)
+                    if RelatosDeTeste.disponivel { envioAoDesenvolvedor }
                     // Linha a linha e preguiçoso: o registro chega a 512 KB, e
                     // num Text só o iPhone levava segundos montando o texto com
                     // a tela travada — fechar o app nessa hora virava falha
@@ -54,6 +57,7 @@ struct RegistroDeErrosView: View {
                 DispatchQueue.main.async { rolagem.scrollTo("fim", anchor: .bottom) }
             }
         }
+        .onChange(of: enviarSozinho) { _, novo in RelatosDeTeste.ligado = novo }
         .navigationTitle("Registro de erros")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -73,5 +77,35 @@ struct RegistroDeErrosView: View {
                 }
             }
         }
+    }
+
+    /// Só nas versões de teste (ver `RelatosDeTeste`).
+    private var envioAoDesenvolvedor: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle("Enviar erros ao desenvolvedor", isOn: $enviarSozinho)
+                .font(LabFont.swiftUI(14, .semibold))
+                .tint(LabTheme.accent)
+            Text("Versão de teste: quando algo dá errado, este registro vai sozinho para o desenvolvedor, sem senhas. Na versão da App Store nada é enviado.")
+                .font(LabFont.swiftUI(12, .medium))
+                .foregroundStyle(LabTheme.muted)
+            HStack {
+                Button {
+                    envio = String(localized: "Enviando…")
+                    RelatosDeTeste.enviar("Enviado pelo testador", forcar: true) { ok in
+                        envio = ok ? String(localized: "Enviado. Obrigado!") : String(localized: "Não enviou. Confira a internet.")
+                    }
+                } label: {
+                    Label("Enviar agora", systemImage: "paperplane")
+                }
+                .buttonStyle(.bordered)
+                if let envio {
+                    Text(verbatim: envio)
+                        .font(LabFont.swiftUI(12, .medium))
+                        .foregroundStyle(LabTheme.muted)
+                }
+            }
+        }
+        .padding(12)
+        .labCard(radius: 12)
     }
 }

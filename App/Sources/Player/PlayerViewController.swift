@@ -677,6 +677,7 @@ final class PlayerViewController: UIViewController {
         // `.failed`. Sem esta trava o usuário levaria dois alertas empilhados.
         guard !didPresentError else { return }
         didPresentError = true
+        RelatosDeTeste.enviar("Erro no player: \(message) — \(item.title)")
 
         controls.setVisible(true, animated: true)
 

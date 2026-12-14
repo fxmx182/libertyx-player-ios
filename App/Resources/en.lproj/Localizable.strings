@@ -501,3 +501,9 @@
 "Cole o endereço da lista ou escolha um arquivo .m3u baixado (no app Arquivos, na pasta Downloads). Endereço do tipo get.php com usuário e senha vira uma conta Xtream, que também traz filmes, séries e o guia." = "Paste the list address or choose a downloaded .m3u file (in the Files app, Downloads folder). A get.php address with a username and password becomes an Xtream account, which also brings movies, series and the guide.";
 "Não deu para ler esse arquivo." = "Couldn't read that file.";
 "O provedor não respondeu. Tente de novo ou escolha outro canal." = "The provider didn't respond. Try again or pick another channel.";
+"Enviar erros ao desenvolvedor" = "Send errors to the developer";
+"Versão de teste: quando algo dá errado, este registro vai sozinho para o desenvolvedor, sem senhas. Na versão da App Store nada é enviado." = "Test version: when something goes wrong, this log is sent to the developer automatically, without passwords. Nothing is sent in the App Store version.";
+"Enviando…" = "Sending…";
+"Enviado. Obrigado!" = "Sent. Thank you!";
+"Não enviou. Confira a internet." = "Couldn't send. Check your internet.";
+"Enviar agora" = "Send now";

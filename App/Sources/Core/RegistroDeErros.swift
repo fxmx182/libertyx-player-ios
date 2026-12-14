@@ -218,15 +218,27 @@ extension RegistroDeErros: MXMetricManagerSubscriber {
     }
 
     private func receber(_ payloads: [MXDiagnosticPayload]) {
+        // O iOS entrega de novo os relatórios antigos a cada abertura
+        // (`pastDiagnosticPayloads`): cada um entra no registro, e vai ao
+        // desenvolvedor, uma vez só.
+        var vistos = UserDefaults.standard.stringArray(forKey: "registro.relatoriosVistos") ?? []
+        var novo = false
         for payload in payloads {
+            let chave = "\(payload.timeStampBegin.timeIntervalSince1970)-\(payload.timeStampEnd.timeIntervalSince1970)"
+            guard !vistos.contains(chave) else { continue }
+            vistos.append(chave)
             for travamento in payload.crashDiagnostics ?? [] {
                 let json = String(decoding: travamento.jsonRepresentation(), as: UTF8.self)
                 anotar("💥 Travamento (relatório do iOS, \(formato.string(from: payload.timeStampEnd))):\n\(json)")
+                novo = true
             }
             for travada in payload.hangDiagnostics ?? [] {
                 let json = String(decoding: travada.jsonRepresentation(), as: UTF8.self)
                 anotar("🧊 Tela travada (relatório do iOS):\n\(json)")
+                novo = true
             }
         }
+        UserDefaults.standard.set(Array(vistos.suffix(60)), forKey: "registro.relatoriosVistos")
+        if novo { RelatosDeTeste.enviar("O app fechou ou travou (relatório do iOS)") }
     }
 }
