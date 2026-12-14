@@ -112,6 +112,15 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
         return local
     }
 
+    /// Encerra o canal ao vivo repassado agora, se houver: a conexão com o
+    /// provedor cai na hora, sem esperar o VLC perceber.
+    func encerrarFluxo() {
+        trava.lock()
+        fluxoAtual?.cancel()
+        fluxoAtual = nil
+        trava.unlock()
+    }
+
     // MARK: - Servidor local
 
     /// A porta da ponte anterior: refeita, a ponte tenta a mesma, para o

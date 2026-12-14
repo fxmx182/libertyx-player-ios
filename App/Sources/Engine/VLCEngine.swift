@@ -285,6 +285,13 @@ final class VLCEngine: NSObject, PlaybackEngine {
     // MARK: - Carga
 
     func load(_ item: MediaItem) async throws {
+        // Canal ao vivo: fecha o anterior ANTES de pedir o novo. O VLC emenda
+        // um no outro e, por um instante, as duas conexões ficam abertas — em
+        // conta de IPTV de uma tela, o provedor segura o canal novo enquanto
+        // conta o anterior (registro de 14/12/2026: o 1º canal abria, o 2º não).
+        if item.origin.ehAoVivo, player.media != nil {
+            await fecharConexaoAnterior()
+        }
         state = .loading
         // Outro vídeo: a escolha de legenda do anterior não vale para ele.
         if item.origin != origemDaLegenda {
@@ -776,10 +783,29 @@ final class VLCEngine: NSObject, PlaybackEngine {
 
     func makeRenderView() -> UIView { container }
 
+    /// Para o VLC e espera ele soltar a conexão (até 1,5 s).
+    private func fecharConexaoAnterior() async {
+        // Parada pedida por nós: o "parou" que vem do VLC não é o fim do canal
+        // (sem isto ele viraria "terminou" e o player reabriria o canal velho).
+        tocou = false
+        PonteHTTP.shared.encerrarFluxo()
+        player.stop()
+        let limite = CACurrentMediaTime() + 1.5
+        while player.state != .stopped, CACurrentMediaTime() < limite {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        player.media = nil
+        LabLog.passo("canal anterior fechado antes do novo")
+    }
+
     func teardown() {
         janela?.stopPictureInPicture()
         janela = nil
         player.stop()
+        // Solta a mídia e o fluxo da ponte: sair do canal encerra a conexão
+        // com o provedor na hora (ver fecharConexaoAnterior).
+        player.media = nil
+        PonteHTTP.shared.encerrarFluxo()
         player.delegate = nil
         // O VLC guarda a "tela" com referência forte, e a tela é este motor.
         player.drawable = nil
