@@ -655,6 +655,57 @@ final class IPTV: ObservableObject {
         _ = try? await comServidor(conta) { try await $0.entrar() }
     }
 
+    // MARK: Caminho: VLC direto ou ponte
+
+    /// Hosts já consultados: se têm endereço IPv6.
+    private var hostComIPv6: [String: Bool] = [:]
+    /// Itens que não abriram pelo caminho escolhido: a próxima tentativa vai
+    /// pelo outro (ver `trocarCaminho`).
+    private var caminhoTrocado: Set<String> = []
+
+    /// Se o vídeo vai pela ponte (rede do iOS) em vez de direto no VLC.
+    ///
+    /// O VLC do iPhone não faz HTTPS, e com servidor que tem IPv6 (o de
+    /// demonstração, atrás da Cloudflare) ele nem chegava a conectar; pela
+    /// ponte, os dois tocam. Já o HTTP só com IPv4 dos provedores toca melhor
+    /// direto: pela ponte, o canal do provedor do dono parava em segundos.
+    func usarPonte(_ url: URL, item: String) async -> Bool {
+        var ponte = url.scheme == "https"
+        if !ponte, let host = url.host {
+            if let sabido = hostComIPv6[host] {
+                ponte = sabido
+            } else {
+                let tem = await Task.detached(priority: .userInitiated) { Self.temIPv6(host) }.value
+                hostComIPv6[host] = tem
+                ponte = tem
+            }
+        }
+        if caminhoTrocado.contains(item) { ponte.toggle() }
+        return ponte
+    }
+
+    /// O item não começou a tocar: a próxima tentativa vai pelo outro caminho.
+    func trocarCaminho(_ item: String) {
+        if caminhoTrocado.contains(item) { caminhoTrocado.remove(item) } else { caminhoTrocado.insert(item) }
+    }
+
+    /// O host tem algum endereço IPv6. Bloqueia — chamar fora da linha
+    /// principal.
+    nonisolated static func temIPv6(_ host: String) -> Bool {
+        var dicas = addrinfo()
+        dicas.ai_family = AF_UNSPEC
+        dicas.ai_socktype = SOCK_STREAM
+        var resultado: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &dicas, &resultado) == 0, let primeiro = resultado else { return false }
+        defer { freeaddrinfo(primeiro) }
+        var atual: UnsafeMutablePointer<addrinfo>? = primeiro
+        while let endereco = atual {
+            if endereco.pointee.ai_family == AF_INET6 { return true }
+            atual = endereco.pointee.ai_next
+        }
+        return false
+    }
+
     func episodios(_ conta: ContaDeRede, serie: String) async throws -> [EpisodioIPTV] {
         try await comServidor(conta) { try await $0.episodios(serie) }
     }

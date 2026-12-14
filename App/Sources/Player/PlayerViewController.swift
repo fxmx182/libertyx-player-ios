@@ -825,6 +825,11 @@ final class PlayerViewController: UIViewController {
         guard vezes <= 3 else { return false }
         reaberturas = (origem, agora, vezes)
         LabLog.problem("canal ao vivo caiu: reabrindo (\(vezes)ª vez)")
+        // Nem começou: o caminho (VLC direto ou ponte) pode ser o problema, e
+        // a próxima tentativa vai pelo outro (ver IPTV.usarPonte).
+        if ultimoTempo <= 0, case .iptv(_, let codigo) = origem {
+            IPTV.shared.trocarCaminho(codigo)
+        }
         hud.show(.text(String(localized: "Reconectando…")))
         hud.hideAfterDelay(1.5)
         Task { @MainActor [weak self] in

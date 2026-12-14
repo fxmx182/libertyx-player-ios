@@ -403,14 +403,19 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
             // e o VLC dita o ritmo (enviar só volta quando ele aceitou).
             var pedaco = Data()
             pedaco.reserveCapacity(32 * 1024)
+            var total = 0
+            let inicio = Date()
             for try await byte in bytes {
                 pedaco.append(byte)
                 if pedaco.count >= 32 * 1024 {
                     try await enviar(conexao, pedaco)
+                    total += pedaco.count
                     pedaco.removeAll(keepingCapacity: true)
                 }
             }
             if !pedaco.isEmpty { try await enviar(conexao, pedaco) }
+            total += pedaco.count
+            LabLog.passo("ponte (ao vivo): o servidor terminou o fluxo depois de \(total / 1024) KB em \(Int(Date().timeIntervalSince(inicio))) s")
         } catch {
             if !(error is CancellationError) { LabLog.problem("ponte (ao vivo): \(error.localizedDescription)") }
         }

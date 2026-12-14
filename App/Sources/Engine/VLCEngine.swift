@@ -424,15 +424,17 @@ final class VLCEngine: NSObject, PlaybackEngine {
                 throw PlaybackError.loadFailed(String(localized: "servidor não encontrado"))
             }
             let url = try await IPTV.shared.url(conta, item: item)
-            // Tudo pela ponte, HTTP e HTTPS: quem conecta é a rede do iOS, e
-            // não a do VLC. O VLC do iPhone não faz HTTPS, e mesmo por HTTP não
-            // chegava ao servidor de demonstração atrás da Cloudflare (o
-            // pedido nem aparecia lá; provável IPv6, que o iOS contorna e o VLC
-            // não) — 14/12/2026. Filme e episódio por faixas de bytes; lista
-            // HLS pedaço a pedaço; canal ao vivo como fluxo contínuo.
+            // Direto no VLC ou pela ponte (ver IPTV.usarPonte): HTTPS e
+            // servidor com IPv6 vão pela ponte, que conecta pela rede do iOS;
+            // HTTP só com IPv4 — o da maioria dos provedores — vai direto,
+            // porque pela ponte o canal do provedor do dono parava em segundos
+            // (registro de 14/12/2026). Filme e episódio por faixas de bytes;
+            // lista HLS pedaço a pedaço; canal ao vivo como fluxo contínuo.
+            let pelaPonte = await IPTV.shared.usarPonte(url, item: item)
             let modo = url.pathExtension.lowercased() == "m3u8" ? "lista HLS"
                 : (IPTV.ehAoVivo(item) ? "fluxo ao vivo" : "faixas")
-            LabLog.passo("iptv: \(url.scheme ?? "?")://\(url.host ?? "?") pela ponte (\(modo))")
+            LabLog.passo("iptv: \(url.scheme ?? "?")://\(url.host ?? "?") " + (pelaPonte ? "pela ponte (\(modo))" : "direto no VLC"))
+            guard pelaPonte else { return url }
             if url.pathExtension.lowercased() == "m3u8" {
                 return try await PonteHTTP.shared.endereco(paraLista: url)
             }
