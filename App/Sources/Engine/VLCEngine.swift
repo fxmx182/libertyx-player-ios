@@ -424,11 +424,15 @@ final class VLCEngine: NSObject, PlaybackEngine {
                 throw PlaybackError.loadFailed(String(localized: "servidor não encontrado"))
             }
             let url = try await IPTV.shared.url(conta, item: item)
-            // HTTPS sempre pela ponte: o VLC do iPhone não conecta sozinho
-            // (ver PonteHTTP). Filme e episódio por faixas de bytes; lista HLS
-            // pedaço a pedaço; canal ao vivo como fluxo contínuo. HTTP comum,
-            // o da maioria dos provedores, vai direto.
-            guard url.scheme == "https" else { return url }
+            // Tudo pela ponte, HTTP e HTTPS: quem conecta é a rede do iOS, e
+            // não a do VLC. O VLC do iPhone não faz HTTPS, e mesmo por HTTP não
+            // chegava ao servidor de demonstração atrás da Cloudflare (o
+            // pedido nem aparecia lá; provável IPv6, que o iOS contorna e o VLC
+            // não) — 14/12/2026. Filme e episódio por faixas de bytes; lista
+            // HLS pedaço a pedaço; canal ao vivo como fluxo contínuo.
+            let modo = url.pathExtension.lowercased() == "m3u8" ? "lista HLS"
+                : (IPTV.ehAoVivo(item) ? "fluxo ao vivo" : "faixas")
+            LabLog.passo("iptv: \(url.scheme ?? "?")://\(url.host ?? "?") pela ponte (\(modo))")
             if url.pathExtension.lowercased() == "m3u8" {
                 return try await PonteHTTP.shared.endereco(paraLista: url)
             }

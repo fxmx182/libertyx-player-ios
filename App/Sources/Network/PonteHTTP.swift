@@ -394,6 +394,7 @@ final class PonteHTTP: NSObject, @unchecked Sendable {
             let (bytes, resposta) = try await sessao.bytes(for: requisicao)
             defer { bytes.task.cancel() }
             let http = resposta as? HTTPURLResponse
+            LabLog.passo("ponte (ao vivo): o servidor respondeu \(http?.statusCode ?? 0)")
             var campos: [String: String] = [:]
             if let tipo = http?.value(forHTTPHeaderField: "Content-Type") { campos["Content-Type"] = tipo }
             try await enviarCabecalho(conexao, status: http?.statusCode ?? 502, campos: campos)
