@@ -403,7 +403,11 @@ jobs:
 
       # O build do VLC 4 vai só para o dono, no grupo "Eu (VLC 4)": o grupo
       # interno antigo recebia todo build, inclusive os do ramo vlc3.
+      # O build da loja (loja=true) não vai a grupo nenhum: todo build que
+      # os testadores recebem tem o botão Enviar dos relatos (pedido do dono,
+      # 14/12/2026), e o da loja é feito sem ele.
       - name: Pôr no grupo Eu (VLC 4)
+        if: ${{ !inputs.loja }}
         timeout-minutes: 27
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
