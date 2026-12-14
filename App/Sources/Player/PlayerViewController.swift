@@ -1263,7 +1263,9 @@ final class PlayerViewController: UIViewController {
         case .began:
             // Um arrasto já em andamento tem prioridade: o dedo está mirando
             // um tempo, não pedindo pressa.
-            guard engine.state == .playing, panAxis == .undecided else { return }
+            // Ao vivo não acelera: não há o que adiantar, e o VLC esvazia o
+            // buffer do canal ("buffer deadlock prevented", registro de 14/12).
+            guard engine.state == .playing, panAxis == .undecided, !item.origin.ehAoVivo else { return }
             aceleracaoAtiva = true
             // Só para frente, em qualquer ponto da tela. Já houve voltar
             // acelerado segurando o terço esquerdo; saiu. O VLC não toca de
@@ -1552,6 +1554,11 @@ final class PlayerViewController: UIViewController {
                 self.takeSnapshot()
             },
         ]
+        if item.origin.ehAoVivo {
+            // Canal ao vivo: velocidade não existe (ver handleLongPress).
+            let semVelocidade = [String(localized: "Velocidade"), String(localized: "Acelerar ao segurar"), String(localized: "Aleatório")]
+            itens.removeAll { semVelocidade.contains($0.rotulo) }
+        }
         // Girar só onde o sistema obedece: na tela de dentro do iPhone Duo e
         // no iPad ele ignora o pedido, e o botão não faria nada.
         if !telaSemOrientacao {
