@@ -282,6 +282,21 @@ struct ContaIPTVEditView: View {
         nova.userAgentIPTV = agenteLimpo.isEmpty ? nil : agenteLimpo
         nova.nome = nome.trimmingCharacters(in: .whitespaces).isEmpty ? nova.enderecoCurto : nome
 
+        // Só apelido, guia, formato ou User-Agent mudaram: salva sem ir ao
+        // provedor. Ler a lista inteira de novo a cada ajuste falhava quando o
+        // provedor estava segurando a conta ("Esgotou-se o tempo", 14/12).
+        if let conta, arquivo == nil,
+           conta.endereco == nova.endereco, conta.usuario == nova.usuario,
+           (conta.reservas ?? []) == (nova.reservas ?? []),
+           contas.segredo(conta) == segredo {
+            contas.salvar(nova, segredo: nil)
+            if conta.guiaDeProgramacao != nova.guiaDeProgramacao {
+                Task { await IPTV.shared.atualizarGuia(nova, forcar: true) }
+            }
+            dismiss()
+            return
+        }
+
         do {
             let lida: ListaIPTV
             if modo == .m3u, let arquivo {
