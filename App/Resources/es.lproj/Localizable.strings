@@ -507,3 +507,6 @@
 "Enviado. Obrigado!" = "Enviado. ¡Gracias!";
 "Não enviou. Confira a internet." = "No se envió. Revisa la conexión a internet.";
 "Enviar agora" = "Enviar ahora";
+"Enviar" = "Enviar";
+"Enviado" = "Enviado";
+"Versão de teste: toque em Enviar e este registro vai direto para o desenvolvedor, sem senhas." = "Versión de prueba: toca Enviar y este registro va directo al desarrollador, sin contraseñas.";

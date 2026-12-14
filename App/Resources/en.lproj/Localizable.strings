@@ -507,3 +507,6 @@
 "Enviado. Obrigado!" = "Sent. Thank you!";
 "Não enviou. Confira a internet." = "Couldn't send. Check your internet.";
 "Enviar agora" = "Send now";
+"Enviar" = "Send";
+"Enviado" = "Sent";
+"Versão de teste: toque em Enviar e este registro vai direto para o desenvolvedor, sem senhas." = "Test version: tap Send and this log goes straight to the developer, without passwords.";

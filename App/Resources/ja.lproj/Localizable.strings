@@ -497,3 +497,6 @@
 "Enviado. Obrigado!" = "送信しました。ありがとうございます!";
 "Não enviou. Confira a internet." = "送信できませんでした。インターネット接続を確認してください。";
 "Enviar agora" = "今すぐ送信";
+"Enviar" = "送信";
+"Enviado" = "送信済み";
+"Versão de teste: toque em Enviar e este registro vai direto para o desenvolvedor, sem senhas." = "テスト版: 「送信」をタップすると、この記録がパスワード抜きで開発者に直接届きます。";
