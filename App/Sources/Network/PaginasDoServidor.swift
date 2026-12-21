@@ -9,6 +9,10 @@ func paginaDoServidor(_ servidor: ServidorDeMidia, _ item: ServidorDeMidia.Item)
         DetalhesDoServidorView(servidor: servidor, inicial: item)
     } else if item.tipo == "Series" {
         SerieDoServidorView(servidor: servidor, serieID: item.id, nome: item.nome)
+    } else if item.tipo == "Season", let serieID = item.serieID {
+        // Temporada solta (o "Adicionados" agrupa os episódios novos nela): a
+        // página da série já nessa temporada — como pasta, escondia as outras.
+        SerieDoServidorView(servidor: servidor, serieID: serieID, nome: item.serie ?? item.nome, temporadaInicial: item.id)
     } else {
         PastaRemotaView(titulo: item.titulo, destino: .midia(servidor.conta, item))
     }
@@ -154,6 +158,8 @@ struct SerieDoServidorView: View {
     let servidor: ServidorDeMidia
     let serieID: String
     let nome: String
+    /// Aberta por uma temporada: a página começa nela.
+    var temporadaInicial: String? = nil
 
     @State private var serie: ServidorDeMidia.Item?
     @State private var detalhes: ServidorDeMidia.Detalhes?
@@ -363,7 +369,8 @@ struct SerieDoServidorView: View {
             proximo = await seguinte
             // Abre na temporada do próximo episódio a ver; sem ele, na primeira.
             if escolhida == nil || !temporadas.contains(where: { $0.id == escolhida }) {
-                escolhida = proximo?.temporadaID.flatMap { id in temporadas.first { $0.id == id }?.id }
+                escolhida = temporadaInicial.flatMap { id in temporadas.first { $0.id == id }?.id }
+                    ?? proximo?.temporadaID.flatMap { id in temporadas.first { $0.id == id }?.id }
                     ?? temporadas.first?.id
             } else {
                 await carregarEpisodios()
